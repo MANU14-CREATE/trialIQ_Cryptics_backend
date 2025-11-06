@@ -7,7 +7,6 @@ import { verifyRefreshToken } from '../utils/jwt.js';
 const registerSchema = z.object({
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  role: z.enum(['user', 'admin']).optional(),
 });
 
 const loginSchema = z.object({
@@ -26,8 +25,7 @@ export const register = async (req, res, next) => {
     // Register user
     const user = await registerUser(
       validatedData.email,
-      validatedData.password,
-      validatedData.role
+      validatedData.password
     );
 
     res.status(201).json({
@@ -122,7 +120,6 @@ export const refresh = async (req, res, next) => {
     const accessToken = generateAccessToken({
       userId: user.id,
       email: user.email,
-      role: user.role,
     });
 
     res.json({

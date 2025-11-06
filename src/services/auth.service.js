@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 /**
  * Register a new user
  */
-export const registerUser = async (email, password, role = 'user') => {
+export const registerUser = async (email, password) => {
   // Check if user already exists
   const existingUser = await prisma.user.findUnique({
     where: { email },
@@ -25,12 +25,10 @@ export const registerUser = async (email, password, role = 'user') => {
     data: {
       email,
       password: hashedPassword,
-      role,
     },
     select: {
       id: true,
       email: true,
-      role: true,
       createdAt: true,
       updatedAt: true,
     },
@@ -59,11 +57,15 @@ export const loginUser = async (email, password) => {
     throw new Error('Invalid email or password');
   }
 
+  // Get user's app roles
+  const appRoles = await prisma.userAppRole.findMany({
+    where: { userId: user.id },
+  });
+
   // Generate tokens
   const accessToken = generateAccessToken({
     userId: user.id,
     email: user.email,
-    role: user.role,
   });
 
   const refreshToken = generateRefreshToken({
@@ -76,9 +78,9 @@ export const loginUser = async (email, password) => {
     user: {
       id: user.id,
       email: user.email,
-      role: user.role,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
+      appRoles: appRoles.map((ar) => ar.role),
     },
     accessToken,
     refreshToken,
@@ -94,7 +96,6 @@ export const getUserById = async (userId) => {
     select: {
       id: true,
       email: true,
-      role: true,
       createdAt: true,
       updatedAt: true,
     },
@@ -104,6 +105,14 @@ export const getUserById = async (userId) => {
     throw new Error('User not found');
   }
 
-  return user;
+  // Get user's app roles
+  const appRoles = await prisma.userAppRole.findMany({
+    where: { userId },
+  });
+
+  return {
+    ...user,
+    appRoles: appRoles.map((ar) => ar.role),
+  };
 };
 

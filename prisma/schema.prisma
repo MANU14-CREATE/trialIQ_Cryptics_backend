@@ -10,14 +10,112 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Enum for app roles (system-level roles)
+enum AppRole {
+  SUPER_ADMIN
+  APP_MANAGER
+}
+
+// Enum for entity types
+enum EntityType {
+  NONE
+  ORGANIZATION
+  SPONSOR
+  SITE
+  PROVIDER
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
   password  String
-  role      String   @default("user")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Relations
+  userAppRoles    UserAppRole[]
+  userCustomRoles UserCustomRole[]
 
   @@map("users")
 }
 
+// System-level app roles (super-admin, app-manager)
+// These are managed only by super-admin
+model UserAppRole {
+  id        String   @id @default(uuid())
+  userId    String
+  role      AppRole
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_app_roles")
+}
+
+// Modules in the system
+model Module {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  rolePermissions RolePermission[]
+
+  @@map("modules")
+}
+
+// Role permissions linking app roles to modules with granular permissions
+model RolePermission {
+  id        String   @id @default(uuid())
+  role      AppRole
+  moduleId  String
+  canView   Boolean  @default(false)
+  canCreate Boolean  @default(false)
+  canEdit   Boolean  @default(false)
+  canDelete Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([role, moduleId])
+  @@map("role_permissions")
+}
+
+// Custom roles scoped to specific entities
+model CustomRole {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  entityType  EntityType
+  entityId    String? // UUID of the specific entity (organization, sponsor, site, provider)
+  permissions Json       @default("[]") // JSONB array of permission strings
+  createdBy   String? // User ID who created this role
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  userCustomRoles UserCustomRole[]
+
+  @@map("custom_roles")
+}
+
+// User custom role assignments
+model UserCustomRole {
+  id          String   @id @default(uuid())
+  userId      String
+  customRoleId String
+  assignedBy  String? // User ID who assigned this role
+  assignedAt  DateTime @default(now())
+
+  // Relations
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customRole CustomRole @relation(fields: [customRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, customRoleId])
+  @@map("user_custom_roles")
+}

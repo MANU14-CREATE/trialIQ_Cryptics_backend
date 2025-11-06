@@ -82,15 +82,23 @@ src/
    npm run prisma:push
    ```
 
-5. **Seed the database with test users** (optional):
+5. **Seed the database with permissions, roles, and test users** (optional):
    ```bash
    npm run seed
    ```
    
-   This will create test users you can use for testing:
-   - `admin@test.com` / `admin123` (admin role)
-   - `user@test.com` / `user123` (user role)
-   - `john.doe@example.com` / `password123` (user role)
+   This will create:
+   - **11 curated permissions**: `manage_users`, `manage_roles`, `manage_permissions`, `manage_organizations`, `manage_sponsors`, `manage_sites`, `manage_patients`, `manage_providers`, `manage_trials`, `view_reports`, `manage_settings`
+   - **5 system roles** with permission mappings:
+     - `super-admin`: All permissions
+     - `multi-site-management`: `manage_organizations`, `manage_sites`, `view_reports`, `manage_trials`
+     - `sponsor`: `manage_trials`, `view_reports`
+     - `site`: `manage_patients`, `manage_providers`, `view_reports`
+     - `provider`: `manage_patients`, `view_reports`
+   - **3 test users**:
+     - `admin@test.com` / `admin123` (admin role)
+     - `user@test.com` / `user123` (user role)
+     - `john.doe@example.com` / `password123` (user role)
 
 6. **Start the development server**:
    ```bash
@@ -132,6 +140,105 @@ src/
 
 - `GET /api/users/me` - Get current authenticated user
   - Requires `Authorization: Bearer <accessToken>` header
+
+### Permission Routes (Protected)
+
+All permission routes require authentication via `Authorization: Bearer <accessToken>` header.
+
+- `GET /api/permissions` - Get all permissions
+  ```json
+  {
+    "success": true,
+    "data": {
+      "permissions": [
+        {
+          "id": "uuid",
+          "name": "manage_users",
+          "description": null,
+          "createdAt": "2024-01-01T00:00:00.000Z",
+          "updatedAt": "2024-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  }
+  ```
+
+- `GET /api/permissions/:id` - Get permission by ID
+
+- `POST /api/permissions` - Create a new permission
+  ```json
+  {
+    "name": "manage_users",
+    "description": "Can manage users" // optional
+  }
+  ```
+
+- `PUT /api/permissions/:id` - Update a permission
+  ```json
+  {
+    "name": "manage_users", // optional
+    "description": "Updated description" // optional
+  }
+  ```
+
+- `DELETE /api/permissions/:id` - Delete a permission
+
+### Role Routes (Protected)
+
+All role routes require authentication via `Authorization: Bearer <accessToken>` header.
+
+- `GET /api/roles` - Get all roles with their permissions
+  ```json
+  {
+    "success": true,
+    "data": {
+      "roles": [
+        {
+          "id": "uuid",
+          "name": "super-admin",
+          "description": null,
+          "permissions": [
+            {
+              "id": "uuid",
+              "name": "manage_users",
+              "description": null
+            }
+          ],
+          "createdAt": "2024-01-01T00:00:00.000Z",
+          "updatedAt": "2024-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  }
+  ```
+
+- `GET /api/roles/:id` - Get role by ID with permissions
+
+- `POST /api/roles` - Create a new role
+  ```json
+  {
+    "name": "custom-role",
+    "description": "Custom role description", // optional
+    "permissionIds": ["uuid1", "uuid2"] // optional, array of permission IDs
+  }
+  ```
+
+- `PUT /api/roles/:id` - Update a role (name/description only)
+  ```json
+  {
+    "name": "updated-role-name", // optional
+    "description": "Updated description" // optional
+  }
+  ```
+
+- `PUT /api/roles/:id/permissions` - Update role permissions
+  ```json
+  {
+    "permissionIds": ["uuid1", "uuid2"] // array of permission IDs
+  }
+  ```
+
+- `DELETE /api/roles/:id` - Delete a role
 
 ### Health Check
 

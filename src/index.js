@@ -7,6 +7,10 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
+import moduleRoutes from './routes/module.routes.js';
+import appRoleRoutes from './routes/appRole.routes.js';
+import customRoleRoutes from './routes/customRole.routes.js';
+import userRoleRoutes from './routes/userRole.routes.js';
 
 const app = express();
 
@@ -39,6 +43,10 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/modules', moduleRoutes);
+app.use('/api/app-roles', appRoleRoutes);
+app.use('/api/custom-roles', customRoleRoutes);
+app.use('/api/user-roles', userRoleRoutes);
 
 // 404 handler
 app.use((req, res) => {
