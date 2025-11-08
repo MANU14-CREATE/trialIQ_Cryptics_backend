@@ -1,91 +1,112 @@
-import { PrismaClient, AppRole } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
 /**
- * Check if user has a specific app role
+ * Get user's role
  */
-async function hasAppRole(userId, role) {
-  const userAppRole = await prisma.userAppRole.findUnique({
-    where: {
-      userId_role: {
-        userId,
-        role,
+async function getUserRole(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: {
+              module: true,
+            },
+          },
+        },
       },
     },
   });
-  return !!userAppRole;
+
+  return user?.role || null;
 }
 
 /**
- * Get user's app roles
+ * Check if user has a specific role by name
+ * This checks if the user's role name matches the provided role name
  */
-async function getUserAppRoles(userId) {
-  const userAppRoles = await prisma.userAppRole.findMany({
-    where: { userId },
-  });
-  return userAppRoles.map((uar) => uar.role);
+async function hasRole(userId, roleName) {
+  const role = await getUserRole(userId);
+  if (!role) return false;
+
+  // Check if role name matches (case-insensitive)
+  return role.name.toLowerCase() === roleName.toLowerCase();
 }
 
 /**
- * Check if user has permission via app role module permissions
- * For now, we'll use a simple check - if SUPER_ADMIN, allow all
- * For other roles, we can check module permissions later
+ * Check if user has permission for a module with specific action
+ * Permission format: "module_name:action" or just "module_name" (defaults to view)
+ * Actions: view, create, edit, delete
  */
-async function hasPermissionViaAppRole(userId, requiredPermission) {
-  // SUPER_ADMIN has all permissions
-  if (await hasAppRole(userId, AppRole.SUPER_ADMIN)) {
+async function hasModulePermission(userId, requiredPermission) {
+  const role = await getUserRole(userId);
+  if (!role) return false;
+
+  // super_admin has all permissions
+  if (role.name.toLowerCase() === 'super_admin') {
     return true;
   }
 
-  // For APP_MANAGER and future roles, check module permissions
-  // This can be extended based on module-based permission checks
-  // For now, only SUPER_ADMIN has full access
-  return false;
-}
+  // Parse permission string
+  const [moduleName, action = 'view'] = requiredPermission.split(':').map((s) => s.trim());
 
-/**
- * Get user's custom roles with their permissions
- */
-async function getUserCustomRolePermissions(userId) {
-  const userCustomRoles = await prisma.userCustomRole.findMany({
-    where: { userId },
-    include: {
-      customRole: true,
-    },
-  });
+  // Find permission for the module
+  const permission = role.permissions.find((p) => p.module.name.toLowerCase() === moduleName.toLowerCase());
 
-  const permissions = new Set();
-  for (const ucr of userCustomRoles) {
-    const permArray = Array.isArray(ucr.customRole.permissions)
-      ? ucr.customRole.permissions
-      : [];
-    permArray.forEach((perm) => permissions.add(perm));
+  if (!permission) return false;
+
+  // Check the specific action
+  switch (action.toLowerCase()) {
+    case 'view':
+      return permission.can_view;
+    case 'create':
+      return permission.can_create;
+    case 'edit':
+      return permission.can_edit;
+    case 'delete':
+      return permission.can_delete;
+    default:
+      return false;
   }
-
-  return permissions;
 }
 
 /**
  * Check if user has required permission
+ * Can be:
+ * - Role name string (e.g., 'super_admin', 'app_manager') - checks if user has that role
+ * - Module permission string (e.g., 'users:create', 'modules:view') - checks module permissions
+ * - Simple module name (e.g., 'users') - defaults to 'view' permission
  */
-async function hasPermission(userId, requiredPermission) {
-  // Check via app role first (SUPER_ADMIN has all)
-  if (await hasPermissionViaAppRole(userId, requiredPermission)) {
+async function hasPermission(userId, required) {
+  if (typeof required !== 'string') {
+    return false;
+  }
+
+  // If it contains a colon, it's definitely a module permission (e.g., 'users:create')
+  if (required.includes(':')) {
+    return await hasModulePermission(userId, required);
+  }
+
+  // First, try to check if it's a role name
+  // We check role first because role names are more specific
+  const hasRoleMatch = await hasRole(userId, required);
+  if (hasRoleMatch) {
     return true;
   }
 
-  // Check via custom roles
-  const customPermissions = await getUserCustomRolePermissions(userId);
-  return customPermissions.has(requiredPermission);
+  // If not a role match, treat it as a module name (defaults to view permission)
+  return await hasModulePermission(userId, required);
 }
 
 /**
  * Authorization middleware factory.
- * Can check for app role (SUPER_ADMIN, APP_MANAGER) or permission string
- * Usage: 
- *   - authorize('SUPER_ADMIN') - checks for app role
- *   - authorize('manage_users') - checks for permission in custom roles
+ * Usage:
+ *   - authorize('super_admin') - checks for role name
+ *   - authorize('users:create') - checks for module permission
+ *   - authorize(['users:create', 'users:edit']) - checks for any of the permissions
  */
 export function authorize(required) {
   const requiredItems = Array.isArray(required) ? required : [required];
@@ -103,16 +124,8 @@ export function authorize(required) {
 
       // Check if any required item is satisfied
       for (const item of requiredItems) {
-        // Check if it's an app role
-        if (Object.values(AppRole).includes(item)) {
-          if (await hasAppRole(userId, item)) {
-            return next();
-          }
-        } else {
-          // Check if it's a permission
-          if (await hasPermission(userId, item)) {
-            return next();
-          }
+        if (await hasPermission(userId, item)) {
+          return next();
         }
       }
 
@@ -128,9 +141,9 @@ export function authorize(required) {
 }
 
 /**
- * Authorization middleware that requires ANY of the given permissions/roles.
+ * Authorization middleware that requires ALL of the given permissions/roles.
  */
-export function authorizeAny(required) {
+export function authorizeAll(required) {
   const requiredItems = Array.isArray(required) ? required : [required];
 
   return async (req, res, next) => {
@@ -144,26 +157,17 @@ export function authorizeAny(required) {
 
       const userId = req.user.userId;
 
-      // Check if any required item is satisfied
+      // Check if all required items are satisfied
       for (const item of requiredItems) {
-        // Check if it's an app role
-        if (Object.values(AppRole).includes(item)) {
-          if (await hasAppRole(userId, item)) {
-            return next();
-          }
-        } else {
-          // Check if it's a permission
-          if (await hasPermission(userId, item)) {
-            return next();
-          }
+        if (!(await hasPermission(userId, item))) {
+          return res.status(403).json({
+            success: false,
+            error: { message: 'Forbidden: insufficient permissions' },
+          });
         }
       }
 
-      // None of the required items were satisfied
-      return res.status(403).json({
-        success: false,
-        error: { message: 'Forbidden: insufficient permissions' },
-      });
+      return next();
     } catch (err) {
       return next(err);
     }

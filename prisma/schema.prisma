@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,112 +7,171 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Enum for app roles (system-level roles)
-enum AppRole {
-  SUPER_ADMIN
-  APP_MANAGER
+// ----------------------------------------------------
+// ENUMS
+// ----------------------------------------------------
+enum AppEntityType {
+  none
+  organization
+  sponsor
+  site
+  provider
 }
 
-// Enum for entity types
-enum EntityType {
-  NONE
-  ORGANIZATION
-  SPONSOR
-  SITE
-  PROVIDER
-}
-
+// ----------------------------------------------------
+// USERS
+// ----------------------------------------------------
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(uuid()) @db.Uuid
+  email      String?  @unique
+  password   String
+  phone      String?
+  role_id    String?  @db.Uuid
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
 
   // Relations
-  userAppRoles    UserAppRole[]
-  userCustomRoles UserCustomRole[]
+  role         Role?  @relation("UserHasRoles", fields: [role_id], references: [id], onDelete: SetNull)
+  createdBy    User?  @relation("UserCreatedUsers", fields: [created_by], references: [id], onDelete: SetNull)
+  createdUsers User[] @relation("UserCreatedUsers")
 
-  @@map("users")
+  // Reverse relations for "created_by" in other models
+  createdRoles         Role[]         @relation("UserCreatedRoles")
+  createdOrganizations Organization[] @relation("UserCreatedOrganizations")
+  createdSponsors      Sponsor[]      @relation("UserCreatedSponsors")
+  createdSites         Site[]         @relation("UserCreatedSites")
+  createdProviders     Provider[]     @relation("UserCreatedProviders")
+
+  // One-to-one relationships (a user can belong to only one entity)
+  organization Organization?
+  sponsor      Sponsor?
+  site         Site?
+  provider     Provider?
 }
 
-// System-level app roles (super-admin, app-manager)
-// These are managed only by super-admin
-model UserAppRole {
-  id        String   @id @default(uuid())
-  userId    String
-  role      AppRole
-  createdAt DateTime @default(now())
-
-  // Relations
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, role])
-  @@map("user_app_roles")
-}
-
-// Modules in the system
-model Module {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  // Relations
-  rolePermissions RolePermission[]
-
-  @@map("modules")
-}
-
-// Role permissions linking app roles to modules with granular permissions
-model RolePermission {
-  id        String   @id @default(uuid())
-  role      AppRole
-  moduleId  String
-  canView   Boolean  @default(false)
-  canCreate Boolean  @default(false)
-  canEdit   Boolean  @default(false)
-  canDelete Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  // Relations
-  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-
-  @@unique([role, moduleId])
-  @@map("role_permissions")
-}
-
-// Custom roles scoped to specific entities
-model CustomRole {
-  id          String     @id @default(uuid())
+// ----------------------------------------------------
+// ROLES
+// ----------------------------------------------------
+model Role {
+  id          String        @id @default(uuid()) @db.Uuid
   name        String
   description String?
-  entityType  EntityType
-  entityId    String? // UUID of the specific entity (organization, sponsor, site, provider)
-  permissions Json       @default("[]") // JSONB array of permission strings
-  createdBy   String? // User ID who created this role
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  entity_type AppEntityType @default(none)
+  entity_id   String?       @db.Uuid
+  created_by  String?       @db.Uuid
+  created_at  DateTime      @default(now()) @db.Timestamptz
+  updated_at  DateTime      @updatedAt @db.Timestamptz
 
-  // Relations
-  userCustomRoles UserCustomRole[]
+  createdBy   User?            @relation("UserCreatedRoles", fields: [created_by], references: [id], onDelete: SetNull)
+  users       User[]           @relation("UserHasRoles")
+  permissions RolePermission[]
 
-  @@map("custom_roles")
+  @@unique([name, entity_type, entity_id])
 }
 
-// User custom role assignments
-model UserCustomRole {
-  id          String   @id @default(uuid())
-  userId      String
-  customRoleId String
-  assignedBy  String? // User ID who assigned this role
-  assignedAt  DateTime @default(now())
+// ----------------------------------------------------
+// MODULES
+// ----------------------------------------------------
+model Module {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+  created_at  DateTime         @default(now()) @db.Timestamptz
+  permissions RolePermission[]
+}
 
-  // Relations
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customRole CustomRole @relation(fields: [customRoleId], references: [id], onDelete: Cascade)
+// ----------------------------------------------------
+// ROLE PERMISSIONS
+// ----------------------------------------------------
+model RolePermission {
+  id         String   @id @default(uuid()) @db.Uuid
+  role_id    String   @db.Uuid
+  module_id  String   @db.Uuid
+  can_view   Boolean  @default(false)
+  can_create Boolean  @default(false)
+  can_edit   Boolean  @default(false)
+  can_delete Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz
 
-  @@unique([userId, customRoleId])
-  @@map("user_custom_roles")
+  role   Role   @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  module Module @relation(fields: [module_id], references: [id], onDelete: Cascade)
+
+  @@unique([role_id, module_id])
+}
+
+// ----------------------------------------------------
+// ORGANIZATIONS
+// ----------------------------------------------------
+model Organization {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @unique @db.Uuid
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  user      User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("UserCreatedOrganizations", fields: [created_by], references: [id], onDelete: SetNull)
+  sites     Site[]
+
+  @@index([user_id])
+  @@index([created_by])
+}
+
+// ----------------------------------------------------
+// SPONSORS
+// ----------------------------------------------------
+model Sponsor {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @unique @db.Uuid
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  user      User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdBy User? @relation("UserCreatedSponsors", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([created_by])
+}
+
+// ----------------------------------------------------
+// SITES
+// ----------------------------------------------------
+model Site {
+  id              String   @id @default(uuid()) @db.Uuid
+  user_id         String   @unique @db.Uuid
+  organization_id String?  @db.Uuid
+  created_by      String?  @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamptz
+  updated_at      DateTime @updatedAt @db.Timestamptz
+
+  user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organization_id], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("UserCreatedSites", fields: [created_by], references: [id], onDelete: SetNull)
+  providers    Provider[]
+
+  @@index([user_id])
+  @@index([organization_id])
+  @@index([created_by])
+}
+
+// ----------------------------------------------------
+// PROVIDERS
+// ----------------------------------------------------
+model Provider {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @unique @db.Uuid
+  site_id    String?  @db.Uuid
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  user      User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  site      Site? @relation(fields: [site_id], references: [id], onDelete: SetNull)
+  createdBy User? @relation("UserCreatedProviders", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([site_id])
+  @@index([created_by])
 }

@@ -1,34 +1,34 @@
 import { z } from 'zod';
 import {
-  getAllPermissions,
-  getPermissionById,
-  createPermission,
-  updatePermission,
-  deletePermission,
-} from '../services/permission.service.js';
+  getAllSites,
+  getSiteById,
+  createSite,
+  updateSite,
+  deleteSite,
+} from '../services/site.service.js';
 
 // Validation schemas
-const createPermissionSchema = z.object({
-  name: z.string().min(1, 'Permission name is required'),
-  description: z.string().optional().nullable(),
+const createSiteSchema = z.object({
+  user_id: z.string().uuid('Invalid user ID'),
+  organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
 });
 
-const updatePermissionSchema = z.object({
-  name: z.string().min(1, 'Permission name is required').optional(),
-  description: z.string().optional().nullable(),
+const updateSiteSchema = z.object({
+  organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
 });
 
 /**
- * Get all permissions
+ * Get all sites
  */
 export const getAll = async (req, res, next) => {
   try {
-    const permissions = await getAllPermissions();
+    const { organization_id } = req.query;
+    const sites = await getAllSites(organization_id || null);
 
-    res.status(200).json({
+    res.json({
       success: true,
       data: {
-        permissions,
+        sites,
       },
     });
   } catch (error) {
@@ -37,21 +37,21 @@ export const getAll = async (req, res, next) => {
 };
 
 /**
- * Get permission by ID
+ * Get site by ID
  */
 export const getById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const permission = await getPermissionById(id);
+    const site = await getSiteById(id);
 
-    res.status(200).json({
+    res.json({
       success: true,
       data: {
-        permission,
+        site,
       },
     });
   } catch (error) {
-    if (error.message === 'Permission not found') {
+    if (error.message === 'Site not found') {
       return res.status(404).json({
         success: false,
         error: {
@@ -64,22 +64,24 @@ export const getById = async (req, res, next) => {
 };
 
 /**
- * Create a new permission
+ * Create a new site
  */
 export const create = async (req, res, next) => {
   try {
-    const validatedData = createPermissionSchema.parse(req.body);
+    const validatedData = createSiteSchema.parse(req.body);
+    const createdBy = req.user?.userId || null;
 
-    const permission = await createPermission(
-      validatedData.name,
-      validatedData.description
+    const site = await createSite(
+      validatedData.user_id,
+      validatedData.organization_id || null,
+      createdBy
     );
 
     res.status(201).json({
       success: true,
-      message: 'Permission created successfully',
+      message: 'Site created successfully',
       data: {
-        permission,
+        site,
       },
     });
   } catch (error) {
@@ -92,7 +94,12 @@ export const create = async (req, res, next) => {
         },
       });
     }
-    if (error.message === 'Permission with this name already exists') {
+    if (
+      error.message === 'User not found' ||
+      error.message === 'Organization not found' ||
+      error.message === 'User already has a site' ||
+      error.message === 'User already belongs to another entity'
+    ) {
       return res.status(409).json({
         success: false,
         error: {
@@ -105,20 +112,20 @@ export const create = async (req, res, next) => {
 };
 
 /**
- * Update a permission
+ * Update site
  */
 export const update = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const validatedData = updatePermissionSchema.parse(req.body);
+    const validatedData = updateSiteSchema.parse(req.body);
 
-    const permission = await updatePermission(id, validatedData);
+    const site = await updateSite(id, validatedData);
 
-    res.status(200).json({
+    res.json({
       success: true,
-      message: 'Permission updated successfully',
+      message: 'Site updated successfully',
       data: {
-        permission,
+        site,
       },
     });
   } catch (error) {
@@ -131,7 +138,7 @@ export const update = async (req, res, next) => {
         },
       });
     }
-    if (error.message === 'Permission not found') {
+    if (error.message === 'Site not found' || error.message === 'Organization not found') {
       return res.status(404).json({
         success: false,
         error: {
@@ -139,32 +146,24 @@ export const update = async (req, res, next) => {
         },
       });
     }
-    if (error.message === 'Permission with this name already exists') {
-      return res.status(409).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
     next(error);
   }
 };
 
 /**
- * Delete a permission
+ * Delete site
  */
 export const remove = async (req, res, next) => {
   try {
     const { id } = req.params;
-    await deletePermission(id);
+    await deleteSite(id);
 
-    res.status(200).json({
+    res.json({
       success: true,
-      message: 'Permission deleted successfully',
+      message: 'Site deleted successfully',
     });
   } catch (error) {
-    if (error.message === 'Permission not found') {
+    if (error.message === 'Site not found') {
       return res.status(404).json({
         success: false,
         error: {

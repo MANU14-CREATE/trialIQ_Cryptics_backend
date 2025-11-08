@@ -1,17 +1,26 @@
 import { z } from 'zod';
 import { registerUser, loginUser, getUserById } from '../services/auth.service.js';
-import { generateAccessToken, generateRefreshToken } from '../utils/jwt.js';
+import { generateAccessToken } from '../utils/jwt.js';
 import { verifyRefreshToken } from '../utils/jwt.js';
 
 // Validation schemas
 const registerSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  email: z.string().email('Invalid email format').optional().nullable(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  phone: z.string().optional().nullable(),
 });
 
 const loginSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  identifier: z.string().min(1, 'Identifier must not be empty').optional(),
+  email: z.string().email('Invalid email format').optional(),
+  phone: z.string().min(1, 'Phone must not be empty').optional(),
   password: z.string().min(1, 'Password is required'),
+}).refine((data) => {
+  // At least one of identifier, email, or phone must be provided
+  return data.identifier || data.email || data.phone;
+}, {
+  message: 'Either identifier, email, or phone must be provided',
+  path: ['identifier'],
 });
 
 /**
@@ -22,10 +31,25 @@ export const register = async (req, res, next) => {
     // Validate input
     const validatedData = registerSchema.parse(req.body);
 
+    // At least email or phone must be provided
+    if (!validatedData.email && !validatedData.phone) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Either email or phone must be provided',
+        },
+      });
+    }
+
+    // Get created_by from authenticated user if available
+    const createdBy = req.user?.userId || null;
+
     // Register user
     const user = await registerUser(
-      validatedData.email,
-      validatedData.password
+      validatedData.email || null,
+      validatedData.password,
+      validatedData.phone || null,
+      createdBy
     );
 
     res.status(201).json({
@@ -57,9 +81,12 @@ export const login = async (req, res, next) => {
     // Validate input
     const validatedData = loginSchema.parse(req.body);
 
+    // Determine identifier: use identifier if provided, otherwise use email or phone
+    const identifier = validatedData.identifier || validatedData.email || validatedData.phone;
+
     // Login user
     const { user, accessToken, refreshToken } = await loginUser(
-      validatedData.email,
+      identifier,
       validatedData.password
     );
 
@@ -120,6 +147,7 @@ export const refresh = async (req, res, next) => {
     const accessToken = generateAccessToken({
       userId: user.id,
       email: user.email,
+      phone: user.phone,
     });
 
     res.json({
@@ -154,4 +182,3 @@ export const logout = async (req, res, next) => {
     next(error);
   }
 };
-

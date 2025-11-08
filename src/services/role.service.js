@@ -5,18 +5,34 @@ const prisma = new PrismaClient();
 /**
  * Get all roles with their permissions
  */
-export const getAllRoles = async (includePermissions = true) => {
+export const getAllRoles = async (entityType = null, entityId = null) => {
+  const where = {};
+  
+  if (entityType !== null) {
+    where.entity_type = entityType;
+  }
+  
+  if (entityId !== null) {
+    where.entity_id = entityId;
+  }
+
   return await prisma.role.findMany({
+    where,
     include: {
-      rolePermissions: includePermissions
-        ? {
-            include: {
-              permission: true,
-            },
-          }
-        : false,
+      permissions: {
+        include: {
+          module: true,
+        },
+      },
+      createdBy: {
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+        },
+      },
     },
-    orderBy: { name: 'asc' },
+    orderBy: { created_at: 'desc' },
   });
 };
 
@@ -27,13 +43,20 @@ export const getRoleById = async (id, includePermissions = true) => {
   const role = await prisma.role.findUnique({
     where: { id },
     include: {
-      rolePermissions: includePermissions
+      permissions: includePermissions
         ? {
             include: {
-              permission: true,
+              module: true,
             },
           }
         : false,
+      createdBy: {
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+        },
+      },
     },
   });
 
@@ -45,64 +68,48 @@ export const getRoleById = async (id, includePermissions = true) => {
 };
 
 /**
- * Get role by name
- */
-export const getRoleByName = async (name) => {
-  return await prisma.role.findUnique({
-    where: { name },
-    include: {
-      rolePermissions: {
-        include: {
-          permission: true,
-        },
-      },
-    },
-  });
-};
-
-/**
  * Create a new role
  */
-export const createRole = async (name, description = null, permissionIds = []) => {
-  // Check if role already exists
-  const existingRole = await prisma.role.findUnique({
-    where: { name },
+export const createRole = async (name, description = null, entityType = 'none', entityId = null, createdBy = null) => {
+  // Check if role with same name, entity_type, and entity_id already exists
+  const existingRole = await prisma.role.findFirst({
+    where: {
+      name,
+      entity_type: entityType,
+      entity_id: entityId,
+    },
   });
 
   if (existingRole) {
-    throw new Error('Role with this name already exists');
+    throw new Error('Role with this name already exists for this entity');
   }
 
-  // Validate permissions exist
-  if (permissionIds.length > 0) {
-    const permissions = await prisma.permission.findMany({
-      where: { id: { in: permissionIds } },
-    });
-
-    if (permissions.length !== permissionIds.length) {
-      throw new Error('One or more permissions not found');
-    }
-  }
-
-  // Create role with permissions
-  return await prisma.role.create({
+  // Create role
+  const role = await prisma.role.create({
     data: {
       name,
       description,
-      rolePermissions: {
-        create: permissionIds.map((permissionId) => ({
-          permissionId,
-        })),
-      },
+      entity_type: entityType,
+      entity_id: entityId,
+      created_by: createdBy,
     },
     include: {
-      rolePermissions: {
+      permissions: {
         include: {
-          permission: true,
+          module: true,
+        },
+      },
+      createdBy: {
+        select: {
+          id: true,
+          email: true,
+          phone: true,
         },
       },
     },
   });
+
+  return role;
 };
 
 /**
@@ -110,67 +117,84 @@ export const createRole = async (name, description = null, permissionIds = []) =
  */
 export const updateRole = async (id, data) => {
   // Check if role exists
-  await getRoleById(id, false);
+  const existingRole = await getRoleById(id, false);
 
   // If name is being updated, check for duplicates
   if (data.name) {
-    const existingRole = await prisma.role.findUnique({
-      where: { name: data.name },
+    const duplicateRole = await prisma.role.findFirst({
+      where: {
+        name: data.name,
+        entity_type: data.entity_type !== undefined ? data.entity_type : existingRole.entity_type,
+        entity_id: data.entity_id !== undefined ? data.entity_id : existingRole.entity_id,
+        NOT: { id },
+      },
     });
-    if (existingRole && existingRole.id !== id) {
-      throw new Error('Role with this name already exists');
+
+    if (duplicateRole) {
+      throw new Error('Role with this name already exists for this entity');
     }
   }
 
-  // Update role basic info
-  const updateData = {
-    ...(data.name && { name: data.name }),
-    ...(data.description !== undefined && { description: data.description }),
-    updatedAt: new Date(),
-  };
-
-  return await prisma.role.update({
+  // Update role
+  const updatedRole = await prisma.role.update({
     where: { id },
-    data: updateData,
+    data: {
+      ...data,
+      updated_at: new Date(),
+    },
     include: {
-      rolePermissions: {
+      permissions: {
         include: {
-          permission: true,
+          module: true,
+        },
+      },
+      createdBy: {
+        select: {
+          id: true,
+          email: true,
+          phone: true,
         },
       },
     },
   });
+
+  return updatedRole;
 };
 
 /**
- * Update role permissions
+ * Update role permissions for modules
  */
-export const updateRolePermissions = async (roleId, permissionIds) => {
+export const updateRolePermissions = async (roleId, permissions) => {
   // Check if role exists
   await getRoleById(roleId, false);
 
-  // Validate permissions exist
-  if (permissionIds.length > 0) {
-    const permissions = await prisma.permission.findMany({
-      where: { id: { in: permissionIds } },
+  // Validate modules exist
+  const moduleIds = permissions.map((p) => p.module_id);
+  if (moduleIds.length > 0) {
+    const modules = await prisma.module.findMany({
+      where: { id: { in: moduleIds } },
     });
 
-    if (permissions.length !== permissionIds.length) {
-      throw new Error('One or more permissions not found');
+    if (modules.length !== moduleIds.length) {
+      throw new Error('One or more modules not found');
     }
   }
 
   // Delete existing role permissions
   await prisma.rolePermission.deleteMany({
-    where: { roleId },
+    where: { role_id: roleId },
   });
 
   // Create new role permissions
-  if (permissionIds.length > 0) {
+  if (permissions.length > 0) {
     await prisma.rolePermission.createMany({
-      data: permissionIds.map((permissionId) => ({
-        roleId,
-        permissionId,
+      data: permissions.map((perm) => ({
+        role_id: roleId,
+        module_id: perm.module_id,
+        can_view: perm.can_view || false,
+        can_create: perm.can_create || false,
+        can_edit: perm.can_edit || false,
+        can_delete: perm.can_delete || false,
       })),
     });
   }
@@ -186,59 +210,7 @@ export const deleteRole = async (id) => {
   // Check if role exists
   await getRoleById(id, false);
 
-  return await prisma.role.delete({
+  await prisma.role.delete({
     where: { id },
   });
 };
-
-/**
- * Create role with permissions mapping
- */
-export const createRoleWithPermissions = async (name, description, permissionNames) => {
-  // Get permission IDs by names
-  const permissions = await prisma.permission.findMany({
-    where: { name: { in: permissionNames } },
-  });
-
-  if (permissions.length !== permissionNames.length) {
-    const foundNames = permissions.map((p) => p.name);
-    const missing = permissionNames.filter((name) => !foundNames.includes(name));
-    throw new Error(`Permissions not found: ${missing.join(', ')}`);
-  }
-
-  const permissionIds = permissions.map((p) => p.id);
-
-  return await createRole(name, description, permissionIds);
-};
-
-/**
- * Create or update role with permissions by name
- */
-export const upsertRoleWithPermissions = async (name, description, permissionNames) => {
-  // Get permission IDs by names
-  const permissions = await prisma.permission.findMany({
-    where: { name: { in: permissionNames } },
-  });
-
-  if (permissions.length !== permissionNames.length) {
-    const foundNames = permissions.map((p) => p.name);
-    const missing = permissionNames.filter((name) => !foundNames.includes(name));
-    throw new Error(`Permissions not found: ${missing.join(', ')}`);
-  }
-
-  const permissionIds = permissions.map((p) => p.id);
-
-  const existingRole = await prisma.role.findUnique({
-    where: { name },
-  });
-
-  if (existingRole) {
-    // Update existing role
-    await updateRole(existingRole.id, { description });
-    return await updateRolePermissions(existingRole.id, permissionIds);
-  } else {
-    // Create new role
-    return await createRole(name, description, permissionIds);
-  }
-};
-

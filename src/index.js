@@ -8,9 +8,11 @@ import { apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
 import moduleRoutes from './routes/module.routes.js';
-import appRoleRoutes from './routes/appRole.routes.js';
-import customRoleRoutes from './routes/customRole.routes.js';
-import userRoleRoutes from './routes/userRole.routes.js';
+import roleRoutes from './routes/role.routes.js';
+import organizationRoutes from './routes/organization.routes.js';
+import sponsorRoutes from './routes/sponsor.routes.js';
+import siteRoutes from './routes/site.routes.js';
+import providerRoutes from './routes/provider.routes.js';
 
 const app = express();
 
@@ -44,9 +46,11 @@ app.get('/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/modules', moduleRoutes);
-app.use('/api/app-roles', appRoleRoutes);
-app.use('/api/custom-roles', customRoleRoutes);
-app.use('/api/user-roles', userRoleRoutes);
+app.use('/api/roles', roleRoutes);
+app.use('/api/organizations', organizationRoutes);
+app.use('/api/sponsors', sponsorRoutes);
+app.use('/api/sites', siteRoutes);
+app.use('/api/providers', providerRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -69,4 +73,3 @@ app.listen(PORT, () => {
   console.log(`📦 Environment: ${env.NODE_ENV}`);
   console.log(`🔗 Health check: http://localhost:${PORT}/health`);
 });
-

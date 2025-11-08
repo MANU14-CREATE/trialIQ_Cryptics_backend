@@ -2,19 +2,17 @@ import express from 'express';
 import { getAll, getById, create, update, remove } from '../controllers/module.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { authorize } from '../middleware/authorization.middleware.js';
-import { AppRole } from '@prisma/client';
 
 const router = express.Router();
 
-// All routes require authentication and super-admin role
+// All routes require authentication
 router.use(authenticate);
-router.use(authorize(AppRole.SUPER_ADMIN));
 
-router.get('/', getAll);
-router.get('/:id', getById);
-router.post('/', create);
-router.put('/:id', update);
-router.delete('/:id', remove);
+// Module routes (requires modules permissions or super_admin)
+router.get('/', authorize(['modules:view', 'super_admin']), getAll);
+router.get('/:id', authorize(['modules:view', 'super_admin']), getById);
+router.post('/', authorize(['modules:create', 'super_admin']), create);
+router.put('/:id', authorize(['modules:edit', 'super_admin']), update);
+router.delete('/:id', authorize(['modules:delete', 'super_admin']), remove);
 
 export default router;
-

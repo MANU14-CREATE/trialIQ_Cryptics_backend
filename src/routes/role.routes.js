@@ -15,13 +15,12 @@ const router = express.Router();
 // All routes require authentication
 router.use(authenticate);
 
-// Role CRUD routes
-router.get('/', authorize('manage_roles'), getAll);
-router.get('/:id', authorize('manage_roles'), getById);
-router.post('/', authorize('manage_roles'), create);
-router.put('/:id', authorize('manage_roles'), update);
-router.put('/:id/permissions', authorize('manage_roles'), updatePermissions);
-router.delete('/:id', authorize('manage_roles'), remove);
+// Role CRUD routes (requires roles:view, roles:create, roles:edit, roles:delete permissions)
+router.get('/', authorize('roles:view'), getAll);
+router.get('/:id', authorize('roles:view'), getById);
+router.post('/', authorize('roles:create'), create);
+router.put('/:id', authorize('roles:edit'), update);
+router.put('/:id/permissions', authorize('roles:edit'), updatePermissions);
+router.delete('/:id', authorize('roles:delete'), remove);
 
 export default router;
-

@@ -17,6 +17,13 @@ export const getAllModules = async () => {
 export const getModuleById = async (id) => {
   const module = await prisma.module.findUnique({
     where: { id },
+    include: {
+      permissions: {
+        include: {
+          role: true,
+        },
+      },
+    },
   });
 
   if (!module) {
@@ -72,7 +79,6 @@ export const updateModule = async (id, data) => {
     where: { id },
     data: {
       ...data,
-      updatedAt: new Date(),
     },
   });
 };
@@ -88,4 +94,3 @@ export const deleteModule = async (id) => {
     where: { id },
   });
 };
-
