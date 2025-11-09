@@ -233,6 +233,22 @@ Logout user by clearing the refresh token cookie (Public endpoint).
 
 ## 👤 User Endpoints (Protected)
 
+### Business Rules
+
+The Users Module enforces the following business rules:
+
+1. **Role Assignment**: 
+   - If you are `super_admin` or `app_manager`, you can assign any role
+   - Otherwise, you can only assign roles that you created
+2. **Permission Assignment**: 
+   - You can only assign permissions for modules that you have access to
+   - You cannot assign higher permissions than you currently hold
+   - Permissions are defined per module with format: `{module_name, can_view, can_edit, can_update, can_create, can_delete}`
+3. **User Access**: You can only view/update/delete users whose roles were created by you
+4. **System Roles**: Users with `super_admin` or `app_manager` roles can access all users and assign any roles/permissions
+
+---
+
 ### Get Current User
 
 #### GET `/api/users/me`
@@ -270,11 +286,100 @@ Authorization: Bearer <access_token>
 
 ---
 
+### Create User
+
+#### POST `/api/users`
+
+Create a new user with role and permissions.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `users:create`
+
+**Body (JSON):**
+```json
+{
+  "email": "newuser@example.com",
+  "password": "securepassword123",
+  "phone": "+1234567890",
+  "role_id": "uuid",
+  "permissions": [
+    {
+      "module_name": "Users",
+      "can_view": true,
+      "can_create": false,
+      "can_edit": false,
+      "can_update": false,
+      "can_delete": false
+    },
+    {
+      "module_name": "Roles",
+      "can_view": true,
+      "can_create": true,
+      "can_edit": true,
+      "can_update": true,
+      "can_delete": false
+    }
+  ]
+}
+```
+
+**Note:** 
+- `email` and `phone` are optional, but at least one must be provided
+- `password` is required (minimum 6 characters)
+- `role_id` is required
+- `permissions` is optional. If provided, it will update the role's permissions for the specified modules
+- `can_update` maps to `can_edit` internally (both are supported for API compatibility)
+- If you are `super_admin` or `app_manager`, you can assign any role; otherwise, you can only assign roles you created
+- You can only assign permissions for modules you have access to
+- You cannot assign higher permissions than you currently hold
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "User created successfully",
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "newuser@example.com",
+      "phone": "+1234567890",
+      "role_id": "uuid",
+      "role": {
+        "id": "uuid",
+        "name": "custom-role",
+        "permissions": [...]
+      },
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+**Error Response (400):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "You can only assign roles that you created"
+  }
+}
+```
+
+**Note:** `super_admin` and `app_manager` users will not receive this error as they can assign any role.
+
+---
+
 ### Get All Users
 
 #### GET `/api/users`
 
-Get all users in the system.
+Get all users in the system. Returns only users whose roles were created by you (unless you are `super_admin` or `app_manager`).
 
 **Headers:**
 ```
@@ -283,12 +388,27 @@ Authorization: Bearer <access_token>
 
 **Permission:** `users:view`
 
+**Note:** 
+- Regular users can only see users whose roles they created
+- `super_admin` and `app_manager` can see all users
+
 **Success Response (200):**
 ```json
 {
   "success": true,
   "data": {
-    "users": [...]
+    "users": [
+      {
+        "id": "uuid",
+        "email": "user@example.com",
+        "phone": "+1234567890",
+        "role_id": "uuid",
+        "role": {...},
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
   }
 }
 ```
@@ -299,7 +419,7 @@ Authorization: Bearer <access_token>
 
 #### GET `/api/users/:id`
 
-Get a specific user by ID.
+Get a specific user by ID. You can only access users whose roles were created by you (unless you are `super_admin` or `app_manager`).
 
 **Headers:**
 ```
@@ -308,12 +428,33 @@ Authorization: Bearer <access_token>
 
 **Permission:** `users:view`
 
+**Note:** Returns 404 if the user doesn't exist or you don't have permission to access them.
+
 **Success Response (200):**
 ```json
 {
   "success": true,
   "data": {
-    "user": {...}
+    "user": {
+      "id": "uuid",
+      "email": "user@example.com",
+      "phone": "+1234567890",
+      "role_id": "uuid",
+      "role": {...},
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+**Error Response (404):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "User not found or you do not have permission to access this user"
   }
 }
 ```
@@ -324,7 +465,7 @@ Authorization: Bearer <access_token>
 
 #### PUT `/api/users/:id`
 
-Update user information.
+Update user information. You can only update users whose roles were created by you (unless you are `super_admin` or `app_manager`).
 
 **Headers:**
 ```
@@ -339,11 +480,27 @@ Content-Type: application/json
 {
   "email": "newemail@example.com",
   "phone": "+1234567890",
-  "role_id": "uuid"
+  "role_id": "uuid",
+  "permissions": [
+    {
+      "module_name": "Users",
+      "can_view": true,
+      "can_create": true,
+      "can_edit": true,
+      "can_update": true,
+      "can_delete": false
+    }
+  ]
 }
 ```
 
-**Note:** All fields are optional.
+**Note:** 
+- All fields are optional
+- If `role_id` is provided: if you are `super_admin` or `app_manager`, you can assign any role; otherwise, you can only assign roles you created
+- If `permissions` is provided, it will update the role's permissions for the specified modules
+- You can only assign permissions for modules you have access to
+- You cannot assign higher permissions than you currently hold
+- You can only update users whose roles you created
 
 **Success Response (200):**
 ```json
@@ -356,36 +513,12 @@ Content-Type: application/json
 }
 ```
 
----
-
-### Assign Role to User
-
-#### PUT `/api/users/:id/role`
-
-Assign a role to a user.
-
-**Headers:**
-```
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Permission:** `users:edit`
-
-**Body (JSON):**
+**Error Response (400/404):**
 ```json
 {
-  "role_id": "uuid"
-}
-```
-
-**Success Response (200):**
-```json
-{
-  "success": true,
-  "message": "Role assigned successfully",
-  "data": {
-    "user": {...}
+  "success": false,
+  "error": {
+    "message": "You cannot assign higher permissions than you currently hold"
   }
 }
 ```
@@ -396,7 +529,7 @@ Content-Type: application/json
 
 #### DELETE `/api/users/:id`
 
-Delete a user from the system.
+Delete a user from the system. You can only delete users whose roles were created by you (unless you are `super_admin` or `app_manager`).
 
 **Headers:**
 ```
@@ -405,11 +538,23 @@ Authorization: Bearer <access_token>
 
 **Permission:** `users:delete`
 
+**Note:** Returns 404 if the user doesn't exist or you don't have permission to delete them.
+
 **Success Response (200):**
 ```json
 {
   "success": true,
   "message": "User deleted successfully"
+}
+```
+
+**Error Response (404):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "User not found or you do not have permission to delete this user"
+  }
 }
 ```
 

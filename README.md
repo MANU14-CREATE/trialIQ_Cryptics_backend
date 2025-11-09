@@ -176,14 +176,44 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 ### User Routes (Protected)
 
+**Business Rules:**
+- **Role Assignment**: If you are `super_admin` or `app_manager`, you can assign any role; otherwise, you can only assign roles that you created
+- You can only assign permissions for modules you have access to
+- You cannot assign higher permissions than you currently hold
+- You can only view/update/delete users whose roles were created by you
+- System roles (`super_admin`, `app_manager`) can access all users and assign any roles/permissions
+
 - `GET /api/users/me` - Get current authenticated user
   - **Permission:** None required (authenticated users only)
 
-- `GET /api/users` - Get all users
+- `POST /api/users` - Create a new user with role and permissions
+  - **Permission:** `users:create`
+  ```json
+  {
+    "email": "newuser@example.com",  // optional (but at least email or phone required)
+    "password": "securepassword123",  // required (min 6 characters)
+    "phone": "+1234567890",  // optional (but at least email or phone required)
+    "role_id": "uuid",  // required
+    "permissions": [  // optional
+      {
+        "module_name": "Users",
+        "can_view": true,
+        "can_create": false,
+        "can_edit": false,
+        "can_update": false,  // maps to can_edit internally
+        "can_delete": false
+      }
+    ]
+  }
+  ```
+
+- `GET /api/users` - Get all users (filtered by role creator)
   - **Permission:** `users:view`
+  - **Note:** Returns only users whose roles were created by you (unless you are `super_admin` or `app_manager`)
 
 - `GET /api/users/:id` - Get user by ID
   - **Permission:** `users:view`
+  - **Note:** Can only access users whose roles were created by you (unless you are `super_admin` or `app_manager`)
 
 - `PUT /api/users/:id` - Update user
   - **Permission:** `users:edit`
@@ -191,20 +221,24 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   {
     "email": "newemail@example.com",  // optional
     "phone": "+1234567890",  // optional
-    "role_id": "uuid"  // optional
+    "role_id": "uuid",  // optional
+    "permissions": [  // optional
+      {
+        "module_name": "Users",
+        "can_view": true,
+        "can_create": true,
+        "can_edit": true,
+        "can_update": true,  // maps to can_edit internally
+        "can_delete": false
+      }
+    ]
   }
   ```
-
-- `PUT /api/users/:id/role` - Assign role to user
-  - **Permission:** `users:edit`
-  ```json
-  {
-    "role_id": "uuid"
-  }
-  ```
+  - **Note:** Can only update users whose roles were created by you (unless you are `super_admin` or `app_manager`)
 
 - `DELETE /api/users/:id` - Delete user
   - **Permission:** `users:delete`
+  - **Note:** Can only delete users whose roles were created by you (unless you are `super_admin` or `app_manager`)
 
 ### Module Routes (Protected)
 

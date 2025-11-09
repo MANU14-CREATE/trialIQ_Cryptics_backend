@@ -1,10 +1,10 @@
 import express from 'express';
 import {
   getMe,
+  create,
   getAll,
   getById,
   update,
-  assignRole,
   remove,
 } from '../controllers/user.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -18,6 +18,9 @@ router.use(authenticate);
 // Get current user
 router.get('/me', getMe);
 
+// Create new user (requires users:create permission)
+router.post('/', authorize('users:create'), create);
+
 // Get all users (requires users:view permission)
 router.get('/', authorize('users:view'), getAll);
 
@@ -26,9 +29,6 @@ router.get('/:id', authorize('users:view'), getById);
 
 // Update user (requires users:edit permission)
 router.put('/:id', authorize('users:edit'), update);
-
-// Assign role to user (requires users:edit permission)
-router.put('/:id/role', authorize('users:edit'), assignRole);
 
 // Delete user (requires users:delete permission)
 router.delete('/:id', authorize('users:delete'), remove);
