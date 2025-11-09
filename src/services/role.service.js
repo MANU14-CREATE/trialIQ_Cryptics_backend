@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 /**
  * Get all roles with their permissions
  */
-export const getAllRoles = async (entityType = null, entityId = null) => {
+export const getAllRoles = async (entityType = null, entityId = null, currentUser = null, currentUserRole = null) => {
   const where = {};
   
   if (entityType !== null) {
@@ -14,6 +14,10 @@ export const getAllRoles = async (entityType = null, entityId = null) => {
   
   if (entityId !== null) {
     where.entity_id = entityId;
+  }
+  // Only show all if super_admin/app_manager; else only roles created by currentUser
+  if (currentUserRole !== 'super_admin' && currentUserRole !== 'app_manager') {
+    where.created_by = currentUser;
   }
 
   return await prisma.role.findMany({

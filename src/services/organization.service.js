@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, AppEntityType } from '@prisma/client';
+import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
@@ -113,43 +114,60 @@ export const getOrganizationByUserId = async (userId) => {
 /**
  * Create a new organization
  */
-export const createOrganization = async (userId, createdBy = null) => {
-  // Check if user exists
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-  });
+export const createOrganization = async (email, password, phone, createdBy = null) => {
+  // Check if user with email already exists
+  if (email) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
 
-  if (!user) {
-    throw new Error('User not found');
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
   }
 
-  // Check if user already has an organization
-  const existingOrganization = await prisma.organization.findUnique({
-    where: { user_id: userId },
-  });
+  // Check if user with phone already exists
+  if (phone) {
+    const existingUserByPhone = await prisma.user.findFirst({
+      where: { phone },
+    });
 
-  if (existingOrganization) {
-    throw new Error('User already has an organization');
+    if (existingUserByPhone) {
+      throw new Error('User with this phone already exists');
+    }
   }
 
-  // Check if user belongs to another entity
-  const hasOtherEntity = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      sponsor: true,
-      site: true,
-      provider: true,
+  // Get organization_admin role
+  const orgRole = await prisma.role.findFirst({
+    where: {
+      name: 'organization_admin',
+      entity_type: AppEntityType.organization,
+      entity_id: null,
     },
   });
 
-  if (hasOtherEntity.sponsor || hasOtherEntity.site || hasOtherEntity.provider) {
-    throw new Error('User already belongs to another entity');
+  if (!orgRole) {
+    throw new Error('Organization admin role not found');
   }
+
+  // Hash password
+  const hashedPassword = await argon2.hash(password);
+
+  // Create user with organization_admin role
+  const user = await prisma.user.create({
+    data: {
+      email,
+      password: hashedPassword,
+      phone,
+      role_id: orgRole.id,
+      created_by: createdBy,
+    },
+  });
 
   // Create organization
   const organization = await prisma.organization.create({
     data: {
-      user_id: userId,
+      user_id: user.id,
       created_by: createdBy,
     },
     include: {

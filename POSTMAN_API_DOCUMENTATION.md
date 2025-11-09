@@ -882,7 +882,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/organizations`
 
-Create a new organization.
+Create a new organization. This will automatically create a user with `organization_admin` role.
 
 **Headers:**
 ```
@@ -895,9 +895,13 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
-  "user_id": "uuid"
+  "email": "org@example.com",
+  "password": "password123",
+  "phone": "+1234567890"
 }
 ```
+
+**Note:** `phone` is optional. The system will create a user with `organization_admin` role automatically.
 
 **Success Response (201):**
 ```json
@@ -905,7 +909,20 @@ Content-Type: application/json
   "success": true,
   "message": "Organization created successfully",
   "data": {
-    "organization": {...}
+    "organization": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "user": {
+        "id": "uuid",
+        "email": "org@example.com",
+        "phone": "+1234567890",
+        "role": {
+          "name": "organization_admin",
+          ...
+        }
+      },
+      ...
+    }
   }
 }
 ```
@@ -1000,7 +1017,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/sponsors`
 
-Create a new sponsor.
+Create a new sponsor. This will automatically create a user with `sponsor_admin` role.
 
 **Headers:**
 ```
@@ -1013,9 +1030,13 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
-  "user_id": "uuid"
+  "email": "sponsor@example.com",
+  "password": "password123",
+  "phone": "+1234567890"
 }
 ```
+
+**Note:** `phone` is optional. The system will create a user with `sponsor_admin` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1023,7 +1044,20 @@ Content-Type: application/json
   "success": true,
   "message": "Sponsor created successfully",
   "data": {
-    "sponsor": {...}
+    "sponsor": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "user": {
+        "id": "uuid",
+        "email": "sponsor@example.com",
+        "phone": "+1234567890",
+        "role": {
+          "name": "sponsor_admin",
+          ...
+        }
+      },
+      ...
+    }
   }
 }
 ```
@@ -1123,7 +1157,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/sites`
 
-Create a new site.
+Create a new site. This will automatically create a user with `site_manager` role.
 
 **Headers:**
 ```
@@ -1136,12 +1170,14 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
-  "user_id": "uuid",
+  "email": "site@example.com",
+  "password": "password123",
+  "phone": "+1234567890",
   "organization_id": "uuid"
 }
 ```
 
-**Note:** `organization_id` is optional.
+**Note:** `phone` and `organization_id` are optional. The system will create a user with `site_manager` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1160,7 +1196,7 @@ Content-Type: application/json
 
 #### PUT `/api/sites/:id`
 
-Update a site.
+Update a site. You can update the user's email/phone and the site's organization.
 
 **Headers:**
 ```
@@ -1173,9 +1209,13 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "email": "newemail@example.com",
+  "phone": "+1234567890",
   "organization_id": "uuid"
 }
 ```
+
+**Note:** All fields are optional. You can update the user's email/phone along with the site's organization.
 
 **Success Response (200):**
 ```json
@@ -1183,7 +1223,16 @@ Content-Type: application/json
   "success": true,
   "message": "Site updated successfully",
   "data": {
-    "site": {...}
+    "site": {
+      "id": "uuid",
+      "user": {
+        "email": "newemail@example.com",
+        "phone": "+1234567890",
+        ...
+      },
+      "organization_id": "uuid",
+      ...
+    }
   }
 }
 ```
@@ -1283,7 +1332,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/providers`
 
-Create a new provider.
+Create a new provider. This will automatically create a user with `provider` role.
 
 **Headers:**
 ```
@@ -1296,12 +1345,14 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
-  "user_id": "uuid",
+  "email": "provider@example.com",
+  "password": "password123",
+  "phone": "+1234567890",
   "site_id": "uuid"
 }
 ```
 
-**Note:** `site_id` is optional.
+**Note:** `phone` and `site_id` are optional. The system will create a user with `provider` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1320,7 +1371,7 @@ Content-Type: application/json
 
 #### PUT `/api/providers/:id`
 
-Update a provider.
+Update a provider. You can update the user's email/phone and the provider's site.
 
 **Headers:**
 ```
@@ -1333,9 +1384,13 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "email": "newemail@example.com",
+  "phone": "+1234567890",
   "site_id": "uuid"
 }
 ```
+
+**Note:** All fields are optional. You can update the user's email/phone along with the provider's site.
 
 **Success Response (200):**
 ```json
@@ -1343,7 +1398,16 @@ Content-Type: application/json
   "success": true,
   "message": "Provider updated successfully",
   "data": {
-    "provider": {...}
+    "provider": {
+      "id": "uuid",
+        "user": {
+          "email": "newemail@example.com",
+          "phone": "+1234567890",
+          ...
+        },
+      "site_id": "uuid",
+      ...
+    }
   }
 }
 ```

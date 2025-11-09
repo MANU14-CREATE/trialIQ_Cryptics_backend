@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, AppEntityType } from '@prisma/client';
+import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
@@ -113,43 +114,60 @@ export const getSponsorByUserId = async (userId) => {
 /**
  * Create a new sponsor
  */
-export const createSponsor = async (userId, createdBy = null) => {
-  // Check if user exists
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-  });
+export const createSponsor = async (email, password, phone, createdBy = null) => {
+  // Check if user with email already exists
+  if (email) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
 
-  if (!user) {
-    throw new Error('User not found');
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
   }
 
-  // Check if user already has a sponsor
-  const existingSponsor = await prisma.sponsor.findUnique({
-    where: { user_id: userId },
-  });
+  // Check if user with phone already exists
+  if (phone) {
+    const existingUserByPhone = await prisma.user.findFirst({
+      where: { phone },
+    });
 
-  if (existingSponsor) {
-    throw new Error('User already has a sponsor');
+    if (existingUserByPhone) {
+      throw new Error('User with this phone already exists');
+    }
   }
 
-  // Check if user belongs to another entity
-  const hasOtherEntity = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      organization: true,
-      site: true,
-      provider: true,
+  // Get sponsor_admin role
+  const sponsorRole = await prisma.role.findFirst({
+    where: {
+      name: 'sponsor_admin',
+      entity_type: AppEntityType.sponsor,
+      entity_id: null,
     },
   });
 
-  if (hasOtherEntity.organization || hasOtherEntity.site || hasOtherEntity.provider) {
-    throw new Error('User already belongs to another entity');
+  if (!sponsorRole) {
+    throw new Error('Sponsor admin role not found');
   }
+
+  // Hash password
+  const hashedPassword = await argon2.hash(password);
+
+  // Create user with sponsor_admin role
+  const user = await prisma.user.create({
+    data: {
+      email,
+      password: hashedPassword,
+      phone,
+      role_id: sponsorRole.id,
+      created_by: createdBy,
+    },
+  });
 
   // Create sponsor
   const sponsor = await prisma.sponsor.create({
     data: {
-      user_id: userId,
+      user_id: user.id,
       created_by: createdBy,
     },
     include: {

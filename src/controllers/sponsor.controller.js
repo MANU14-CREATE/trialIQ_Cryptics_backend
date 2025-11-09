@@ -8,7 +8,9 @@ import {
 
 // Validation schemas
 const createSponsorSchema = z.object({
-  user_id: z.string().uuid('Invalid user ID'),
+  email: z.string().email('Invalid email format'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  phone: z.string().optional().nullable(),
 });
 
 /**
@@ -64,7 +66,12 @@ export const create = async (req, res, next) => {
     const validatedData = createSponsorSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
-    const sponsor = await createSponsor(validatedData.user_id, createdBy);
+    const sponsor = await createSponsor(
+      validatedData.email,
+      validatedData.password,
+      validatedData.phone || null,
+      createdBy
+    );
 
     res.status(201).json({
       success: true,
@@ -84,9 +91,9 @@ export const create = async (req, res, next) => {
       });
     }
     if (
-      error.message === 'User not found' ||
-      error.message === 'User already has a sponsor' ||
-      error.message === 'User already belongs to another entity'
+      error.message === 'User with this email already exists' ||
+      error.message === 'User with this phone already exists' ||
+      error.message === 'Sponsor admin role not found'
     ) {
       return res.status(409).json({
         success: false,

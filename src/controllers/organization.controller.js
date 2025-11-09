@@ -8,7 +8,9 @@ import {
 
 // Validation schemas
 const createOrganizationSchema = z.object({
-  user_id: z.string().uuid('Invalid user ID'),
+  email: z.string().email('Invalid email format'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  phone: z.string().optional().nullable(),
 });
 
 /**
@@ -64,7 +66,12 @@ export const create = async (req, res, next) => {
     const validatedData = createOrganizationSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
-    const organization = await createOrganization(validatedData.user_id, createdBy);
+    const organization = await createOrganization(
+      validatedData.email,
+      validatedData.password,
+      validatedData.phone || null,
+      createdBy
+    );
 
     res.status(201).json({
       success: true,
@@ -84,9 +91,9 @@ export const create = async (req, res, next) => {
       });
     }
     if (
-      error.message === 'User not found' ||
-      error.message === 'User already has an organization' ||
-      error.message === 'User already belongs to another entity'
+      error.message === 'User with this email already exists' ||
+      error.message === 'User with this phone already exists' ||
+      error.message === 'Organization admin role not found'
     ) {
       return res.status(409).json({
         success: false,

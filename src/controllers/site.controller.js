@@ -9,11 +9,15 @@ import {
 
 // Validation schemas
 const createSiteSchema = z.object({
-  user_id: z.string().uuid('Invalid user ID'),
+  email: z.string().email('Invalid email format'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  phone: z.string().optional().nullable(),
   organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
 });
 
 const updateSiteSchema = z.object({
+  email: z.string().email('Invalid email format').optional(),
+  phone: z.string().optional().nullable(),
   organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
 });
 
@@ -72,7 +76,9 @@ export const create = async (req, res, next) => {
     const createdBy = req.user?.userId || null;
 
     const site = await createSite(
-      validatedData.user_id,
+      validatedData.email,
+      validatedData.password,
+      validatedData.phone || null,
       validatedData.organization_id || null,
       createdBy
     );
@@ -95,10 +101,10 @@ export const create = async (req, res, next) => {
       });
     }
     if (
-      error.message === 'User not found' ||
+      error.message === 'User with this email already exists' ||
+      error.message === 'User with this phone already exists' ||
       error.message === 'Organization not found' ||
-      error.message === 'User already has a site' ||
-      error.message === 'User already belongs to another entity'
+      error.message === 'Site manager role not found'
     ) {
       return res.status(409).json({
         success: false,
@@ -140,6 +146,14 @@ export const update = async (req, res, next) => {
     }
     if (error.message === 'Site not found' || error.message === 'Organization not found') {
       return res.status(404).json({
+        success: false,
+        error: {
+          message: error.message,
+        },
+      });
+    }
+    if (error.message === 'Email already exists' || error.message === 'Phone already exists') {
+      return res.status(409).json({
         success: false,
         error: {
           message: error.message,

@@ -951,7 +951,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"user_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"org@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/organizations",
@@ -963,7 +963,7 @@
 								"organizations"
 							]
 						},
-						"description": "Create a new organization. Permission: organizations:create or super_admin"
+						"description": "Create a new organization. Creates a user with organization_admin role automatically. Permission: organizations:create or super_admin"
 					},
 					"response": []
 				},
@@ -1080,7 +1080,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"user_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"sponsor@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sponsors",
@@ -1092,7 +1092,7 @@
 								"sponsors"
 							]
 						},
-						"description": "Create a new sponsor. Permission: sponsors:create or super_admin"
+						"description": "Create a new sponsor. Creates a user with sponsor_admin role automatically. Permission: sponsors:create or super_admin"
 					},
 					"response": []
 				},
@@ -1217,7 +1217,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"user_id\": \"uuid\",\n  \"organization_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"site@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sites",
@@ -1229,7 +1229,7 @@
 								"sites"
 							]
 						},
-						"description": "Create a new site. organization_id is optional. Permission: sites:create or super_admin"
+						"description": "Create a new site. Creates a user with site_manager role automatically. phone and organization_id are optional. Permission: sites:create or super_admin"
 					},
 					"response": []
 				},
@@ -1250,7 +1250,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"organization_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sites/:id",
@@ -1270,7 +1270,7 @@
 								}
 							]
 						},
-						"description": "Update a site. Permission: sites:edit or super_admin"
+						"description": "Update a site. You can update user email/phone and organization_id. All fields are optional. Permission: sites:edit or super_admin"
 					},
 					"response": []
 				},
@@ -1395,7 +1395,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"user_id\": \"uuid\",\n  \"site_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"provider@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/providers",
@@ -1407,7 +1407,7 @@
 								"providers"
 							]
 						},
-						"description": "Create a new provider. site_id is optional. Permission: providers:create or super_admin"
+						"description": "Create a new provider. Creates a user with provider role automatically. phone and site_id are optional. Permission: providers:create or super_admin"
 					},
 					"response": []
 				},
@@ -1428,7 +1428,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"site_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/providers/:id",
@@ -1448,7 +1448,7 @@
 								}
 							]
 						},
-						"description": "Update a provider. Permission: providers:edit or super_admin"
+						"description": "Update a provider. You can update user email/phone and site_id. All fields are optional. Permission: providers:edit or super_admin"
 					},
 					"response": []
 				},

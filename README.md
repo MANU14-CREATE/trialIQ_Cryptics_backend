@@ -304,9 +304,12 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 - `POST /api/organizations` - Create a new organization
   - **Permission:** `organizations:create` or `super_admin`
+  - **Note:** Creates a user with `organization_admin` role automatically
   ```json
   {
-    "user_id": "uuid"
+    "email": "org@example.com",
+    "password": "password123",
+    "phone": "+1234567890"  // optional
   }
   ```
 
@@ -323,9 +326,12 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 - `POST /api/sponsors` - Create a new sponsor
   - **Permission:** `sponsors:create` or `super_admin`
+  - **Note:** Creates a user with `sponsor_admin` role automatically
   ```json
   {
-    "user_id": "uuid"
+    "email": "sponsor@example.com",
+    "password": "password123",
+    "phone": "+1234567890"  // optional
   }
   ```
 
@@ -343,9 +349,12 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 - `POST /api/sites` - Create a new site
   - **Permission:** `sites:create` or `super_admin`
+  - **Note:** Creates a user with `site_manager` role automatically
   ```json
   {
-    "user_id": "uuid",
+    "email": "site@example.com",
+    "password": "password123",
+    "phone": "+1234567890",  // optional
     "organization_id": "uuid"  // optional
   }
   ```
@@ -354,6 +363,8 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   - **Permission:** `sites:edit` or `super_admin`
   ```json
   {
+    "email": "newemail@example.com",  // optional
+    "phone": "+1234567890",  // optional
     "organization_id": "uuid"  // optional
   }
   ```
@@ -372,9 +383,12 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 - `POST /api/providers` - Create a new provider
   - **Permission:** `providers:create` or `super_admin`
+  - **Note:** Creates a user with `provider` role automatically
   ```json
   {
-    "user_id": "uuid",
+    "email": "provider@example.com",
+    "password": "password123",
+    "phone": "+1234567890",  // optional
     "site_id": "uuid"  // optional
   }
   ```
@@ -383,6 +397,8 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   - **Permission:** `providers:edit` or `super_admin`
   ```json
   {
+    "email": "newemail@example.com",  // optional
+    "phone": "+1234567890",  // optional
     "site_id": "uuid"  // optional
   }
   ```

@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, AppEntityType } from '@prisma/client';
+import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
@@ -122,37 +123,27 @@ export const getSiteByUserId = async (userId) => {
 /**
  * Create a new site
  */
-export const createSite = async (userId, organizationId = null, createdBy = null) => {
-  // Check if user exists
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-  });
+export const createSite = async (email, password, phone, organizationId = null, createdBy = null) => {
+  // Check if user with email already exists
+  if (email) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
 
-  if (!user) {
-    throw new Error('User not found');
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
   }
 
-  // Check if user already has a site
-  const existingSite = await prisma.site.findUnique({
-    where: { user_id: userId },
-  });
+  // Check if user with phone already exists
+  if (phone) {
+    const existingUserByPhone = await prisma.user.findFirst({
+      where: { phone },
+    });
 
-  if (existingSite) {
-    throw new Error('User already has a site');
-  }
-
-  // Check if user belongs to another entity
-  const hasOtherEntity = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      organization: true,
-      sponsor: true,
-      provider: true,
-    },
-  });
-
-  if (hasOtherEntity.organization || hasOtherEntity.sponsor || hasOtherEntity.provider) {
-    throw new Error('User already belongs to another entity');
+    if (existingUserByPhone) {
+      throw new Error('User with this phone already exists');
+    }
   }
 
   // If organizationId is provided, verify it exists
@@ -166,10 +157,37 @@ export const createSite = async (userId, organizationId = null, createdBy = null
     }
   }
 
+  // Get site_manager role
+  const siteRole = await prisma.role.findFirst({
+    where: {
+      name: 'site_manager',
+      entity_type: AppEntityType.site,
+      entity_id: null,
+    },
+  });
+
+  if (!siteRole) {
+    throw new Error('Site manager role not found');
+  }
+
+  // Hash password
+  const hashedPassword = await argon2.hash(password);
+
+  // Create user with site_manager role
+  const user = await prisma.user.create({
+    data: {
+      email,
+      password: hashedPassword,
+      phone,
+      role_id: siteRole.id,
+      created_by: createdBy,
+    },
+  });
+
   // Create site
   const site = await prisma.site.create({
     data: {
-      user_id: userId,
+      user_id: user.id,
       organization_id: organizationId,
       created_by: createdBy,
     },
@@ -209,7 +227,7 @@ export const createSite = async (userId, organizationId = null, createdBy = null
  */
 export const updateSite = async (id, data) => {
   // Check if site exists
-  await getSiteById(id);
+  const site = await getSiteById(id);
 
   // If organizationId is being updated, verify it exists
   if (data.organization_id) {
@@ -222,11 +240,44 @@ export const updateSite = async (id, data) => {
     }
   }
 
-  // Update site
+  // Update user details if provided
+  if (data.email || data.phone) {
+    const userUpdateData = {};
+    if (data.email) {
+      // Check if email is already taken by another user
+      const existingUser = await prisma.user.findUnique({
+        where: { email: data.email },
+      });
+      if (existingUser && existingUser.id !== site.user_id) {
+        throw new Error('Email already exists');
+      }
+      userUpdateData.email = data.email;
+    }
+    if (data.phone !== undefined) {
+      // Check if phone is already taken by another user
+      if (data.phone) {
+        const existingUser = await prisma.user.findFirst({
+          where: { phone: data.phone },
+        });
+        if (existingUser && existingUser.id !== site.user_id) {
+          throw new Error('Phone already exists');
+        }
+      }
+      userUpdateData.phone = data.phone;
+    }
+    
+    await prisma.user.update({
+      where: { id: site.user_id },
+      data: userUpdateData,
+    });
+  }
+
+  // Update site (remove email and phone from data as they're handled above)
+  const { email, phone, ...siteData } = data;
   const updatedSite = await prisma.site.update({
     where: { id },
     data: {
-      ...data,
+      ...siteData,
       updated_at: new Date(),
     },
     include: {
