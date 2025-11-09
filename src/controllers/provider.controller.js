@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PrismaClient } from '@prisma/client';
 import {
   getAllProviders,
   getProviderById,
@@ -6,6 +7,8 @@ import {
   updateProvider,
   deleteProvider,
 } from '../services/provider.service.js';
+
+const prisma = new PrismaClient();
 
 // Validation schemas
 const createProviderSchema = z.object({
@@ -27,7 +30,19 @@ const updateProviderSchema = z.object({
 export const getAll = async (req, res, next) => {
   try {
     const { site_id } = req.query;
-    const providers = await getAllProviders(site_id || null);
+    const userId = req.user?.userId;
+    
+    // Get current user's role
+    let userRole = null;
+    if (userId) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      userRole = dbUser?.role?.name || null;
+    }
+    
+    const providers = await getAllProviders(site_id || null, userId, userRole);
 
     res.json({
       success: true,
@@ -46,7 +61,76 @@ export const getAll = async (req, res, next) => {
 export const getById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const userId = req.user?.userId;
     const provider = await getProviderById(id);
+    
+    // Get current user's role
+    let userRole = null;
+    if (userId) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      userRole = dbUser?.role?.name || null;
+    }
+    
+    // Access control: super_admin can access all providers
+    if (userRole === 'super_admin' || userRole === 'app_manager') {
+      // Allow access
+    }
+    // organization_admin can only access providers from sites under their organization
+    else if (userRole === 'organization_admin' && userId) {
+      const userOrganization = await prisma.organization.findUnique({
+        where: { user_id: userId },
+        include: {
+          sites: {
+            select: { id: true },
+          },
+        },
+      });
+      if (!userOrganization || !provider.site_id) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+      const siteIds = userOrganization.sites.map(site => site.id);
+      if (!siteIds.includes(provider.site_id)) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+    }
+    // site_manager can only access providers from their site
+    else if (userRole === 'site_manager' && userId) {
+      const userSite = await prisma.site.findUnique({
+        where: { user_id: userId },
+      });
+      if (!userSite || provider.site_id !== userSite.id) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+    }
+    // provider can only access their own provider record
+    else if (userRole === 'provider' && userId) {
+      if (provider.user_id !== userId) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+    }
 
     res.json({
       success: true,

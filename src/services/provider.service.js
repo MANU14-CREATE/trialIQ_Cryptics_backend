@@ -5,10 +5,46 @@ const prisma = new PrismaClient();
 
 /**
  * Get all providers
+ * @param {string} siteId - Optional site ID filter
+ * @param {string} currentUserId - Current logged-in user ID
+ * @param {string} currentUserRole - Current user's role name
  */
-export const getAllProviders = async (siteId = null) => {
+export const getAllProviders = async (siteId = null, currentUserId = null, currentUserRole = null) => {
   const where = {};
-  if (siteId) {
+  
+  // If user is organization_admin, only show providers from sites under their organization
+  if (currentUserRole === 'organization_admin' && currentUserId) {
+    const userOrganization = await prisma.organization.findUnique({
+      where: { user_id: currentUserId },
+      include: {
+        sites: {
+          select: { id: true },
+        },
+      },
+    });
+    if (userOrganization && userOrganization.sites.length > 0) {
+      const siteIds = userOrganization.sites.map(site => site.id);
+      where.site_id = { in: siteIds };
+    } else {
+      // If organization has no sites, return empty
+      return [];
+    }
+  }
+  // If user is site_manager, only show providers from their site
+  else if (currentUserRole === 'site_manager' && currentUserId) {
+    const userSite = await prisma.site.findUnique({
+      where: { user_id: currentUserId },
+    });
+    if (userSite) {
+      where.site_id = userSite.id;
+    } else {
+      // If site user doesn't have a site, return empty
+      return [];
+    }
+  }
+  // If user is provider, they can only see their own provider record (handled in getById)
+  else if (siteId) {
+    // If super_admin or app_manager, allow filtering by site_id
     where.site_id = siteId;
   }
 

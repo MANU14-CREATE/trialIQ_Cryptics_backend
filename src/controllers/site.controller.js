@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PrismaClient } from '@prisma/client';
 import {
   getAllSites,
   getSiteById,
@@ -6,6 +7,8 @@ import {
   updateSite,
   deleteSite,
 } from '../services/site.service.js';
+
+const prisma = new PrismaClient();
 
 // Validation schemas
 const createSiteSchema = z.object({
@@ -27,7 +30,19 @@ const updateSiteSchema = z.object({
 export const getAll = async (req, res, next) => {
   try {
     const { organization_id } = req.query;
-    const sites = await getAllSites(organization_id || null);
+    const userId = req.user?.userId;
+    
+    // Get current user's role
+    let userRole = null;
+    if (userId) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      userRole = dbUser?.role?.name || null;
+    }
+    
+    const sites = await getAllSites(organization_id || null, userId, userRole);
 
     res.json({
       success: true,
@@ -46,7 +61,48 @@ export const getAll = async (req, res, next) => {
 export const getById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const userId = req.user?.userId;
     const site = await getSiteById(id);
+    
+    // Get current user's role
+    let userRole = null;
+    if (userId) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      userRole = dbUser?.role?.name || null;
+    }
+    
+    // Access control: super_admin can access all sites
+    if (userRole === 'super_admin' || userRole === 'app_manager') {
+      // Allow access
+    }
+    // organization_admin can only access sites under their organization
+    else if (userRole === 'organization_admin' && userId) {
+      const userOrganization = await prisma.organization.findUnique({
+        where: { user_id: userId },
+      });
+      if (!userOrganization || site.organization_id !== userOrganization.id) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+    }
+    // site_manager can only access their own site
+    else if (userRole === 'site_manager' && userId) {
+      if (site.user_id !== userId) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: insufficient permissions',
+          },
+        });
+      }
+    }
 
     res.json({
       success: true,

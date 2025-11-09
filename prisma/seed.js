@@ -36,12 +36,13 @@ async function main() {
   // Step 2: Create roles
   console.log('\n👥 Step 2: Creating roles...');
   const roleData = [
-    { name: 'super_admin', description: 'Super Admin', entity_type: AppEntityType.none },
+    { name: 'super_admin', description: 'Super Admin - Full system access', entity_type: AppEntityType.none },
+    { name: 'app_manager', description: 'App Manager - Similar to super-admin', entity_type: AppEntityType.none },
     { name: 'user', description: 'Regular User', entity_type: AppEntityType.none },
-    { name: 'organization_admin', description: 'Organization Admin', entity_type: AppEntityType.organization },
-    { name: 'sponsor_admin', description: 'Sponsor Admin', entity_type: AppEntityType.sponsor },
-    { name: 'site_manager', description: 'Site Manager', entity_type: AppEntityType.site },
-    { name: 'provider', description: 'Provider', entity_type: AppEntityType.provider }
+    { name: 'organization_admin', description: 'Organization Admin - Manages organization-level data', entity_type: AppEntityType.organization },
+    { name: 'sponsor_admin', description: 'Sponsor Admin - Manages sponsor-specific data', entity_type: AppEntityType.sponsor },
+    { name: 'site_manager', description: 'Site Manager - Manages site-level users and providers', entity_type: AppEntityType.site },
+    { name: 'provider', description: 'Provider - Only manages their own data', entity_type: AppEntityType.provider }
   ];
   const roleMap = {};
   for (const role of roleData) {
@@ -57,63 +58,132 @@ async function main() {
     roleMap[role.name] = dbRole;
   }
 
-  // Step 3: Grant super_admin all permissions
-  console.log('\n🔐 Step 3: Setting up super_admin permissions...');
-  for (const moduleId of Object.values(moduleMap)) {
-    await prisma.rolePermission.upsert({
-      where: {
-        role_id_module_id: {
-          role_id: roleMap['super_admin'].id,
-          module_id: moduleId,
-        },
-      },
-      update: {
-        can_view: true,
-        can_create: true,
-        can_edit: true,
-        can_delete: true,
-      },
-      create: {
-        role_id: roleMap['super_admin'].id,
-        module_id: moduleId,
-        can_view: true,
-        can_create: true,
-        can_edit: true,
-        can_delete: true,
-      },
-    });
-  }
+  // Step 3: Set up role permissions
+  console.log('\n🔐 Step 3: Setting up role permissions...');
 
-  // Optionally: Grant basic view on main module for other roles
-  for (const r of Object.values(roleMap)) {
-    if (r.name === 'super_admin') continue;
-    for (const moduleId of Object.values(moduleMap)) {
+  // Helper function to set permissions for a role
+  const setRolePermissions = async (roleName, permissions) => {
+    const role = roleMap[roleName];
+    if (!role) return;
+
+    for (const [moduleName, perms] of Object.entries(permissions)) {
+      const moduleId = moduleMap[moduleName];
+      if (!moduleId) continue;
+
       await prisma.rolePermission.upsert({
         where: {
           role_id_module_id: {
-            role_id: r.id,
+            role_id: role.id,
             module_id: moduleId,
           },
         },
         update: {
-          can_view: true,
+          can_view: perms.view || false,
+          can_create: perms.create || false,
+          can_edit: perms.edit || false,
+          can_delete: perms.delete || false,
         },
         create: {
-          role_id: r.id,
+          role_id: role.id,
           module_id: moduleId,
-          can_view: true,
-          can_create: false,
-          can_edit: false,
-          can_delete: false,
+          can_view: perms.view || false,
+          can_create: perms.create || false,
+          can_edit: perms.edit || false,
+          can_delete: perms.delete || false,
         },
       });
     }
-  }
+  };
+
+  // super_admin: Full system access (all permissions on all modules)
+  await setRolePermissions('super_admin', {
+    Users: { view: true, create: true, edit: true, delete: true },
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: true, create: true, edit: true, delete: true },
+    Organizations: { view: true, create: true, edit: true, delete: true },
+    Sponsors: { view: true, create: true, edit: true, delete: true },
+    Sites: { view: true, create: true, edit: true, delete: true },
+    Providers: { view: true, create: true, edit: true, delete: true },
+  });
+  console.log('  ✅ super_admin: Full access to all modules');
+
+  // app_manager: Similar to super-admin (all permissions on all modules)
+  await setRolePermissions('app_manager', {
+    Users: { view: true, create: true, edit: true, delete: true },
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: true, create: true, edit: true, delete: true },
+    Organizations: { view: true, create: true, edit: true, delete: true },
+    Sponsors: { view: true, create: true, edit: true, delete: true },
+    Sites: { view: true, create: true, edit: true, delete: true },
+    Providers: { view: true, create: true, edit: true, delete: true },
+  });
+  console.log('  ✅ app_manager: Full access to all modules');
+
+  // organization_admin: Manages organization-level data (roles, sites, providers)
+  await setRolePermissions('organization_admin', {
+    Users: { view: false, create: false, edit: false, delete: true },
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: false, create: false, edit: false, delete: false },
+    Organizations: { view: false, create: false, edit: false, delete: false }, // Can view their own
+    Sponsors: { view: false, create: false, edit: false, delete: false },
+    Sites: { view: true, create: true, edit: true, delete: true },
+    Providers: { view: true, create: true, edit: true, delete: true },
+  });
+  console.log('  ✅ organization_admin: Roles, Sites, Providers, Organizations (view own)');
+
+  // sponsor_admin: Manages sponsor-specific data (sites)
+  await setRolePermissions('sponsor_admin', {
+    Users: { view: true, create: true, edit: true, delete: true },
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: false, create: false, edit: false, delete: false },
+    Organizations: { view: false, create: false, edit: false, delete: false },
+    Sponsors: { view: false, create: false, edit: false, delete: false }, // Can view their own
+    Sites: { view: true, create: true, edit: true, delete: true },
+    Providers: { view: false, create: false, edit: false, delete: false },
+  });
+  console.log('  ✅ sponsor_admin: Sites, Sponsors (view own)');
+
+  // site_manager: Manages site-level users and providers
+  await setRolePermissions('site_manager', {
+    Users: { view: true, create: true, edit: true, delete: true }, // Site-level users
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: false, create: false, edit: false, delete: false },
+    Organizations: { view: false, create: false, edit: false, delete: false },
+    Sponsors: { view: false, create: false, edit: false, delete: false },
+    Sites: { view: false, create: false, edit: false, delete: false }, // Can view their own
+    Providers: { view: true, create: true, edit: true, delete: true },
+  });
+  console.log('  ✅ site_manager: Users (site-level), Providers, Sites (view own)');
+
+  // provider: Only manages their own data
+  await setRolePermissions('provider', {
+    Users: { view: true, create: true, edit: true, delete: true },
+    Roles: { view: true, create: true, edit: true, delete: true },
+    Modules: { view: false, create: false, edit: false, delete: false },
+    Organizations: { view: false, create: false, edit: false, delete: false },
+    Sponsors: { view: false, create: false, edit: false, delete: false },
+    Sites: { view: false, create: false, edit: false, delete: false },
+    Providers: { view: false, create: false, edit: false, delete: false }, // Can only view their own
+  });
+  console.log('  ✅ provider: Providers (view own only)');
+
+  // user: Regular user with minimal permissions
+  await setRolePermissions('user', {
+    Users: { view: false, create: false, edit: false, delete: false },
+    Roles: { view: false, create: false, edit: false, delete: false },
+    Modules: { view: false, create: false, edit: false, delete: false },
+    Organizations: { view: false, create: false, edit: false, delete: false },
+    Sponsors: { view: false, create: false, edit: false, delete: false },
+    Sites: { view: false, create: false, edit: false, delete: false },
+    Providers: { view: false, create: false, edit: false, delete: false },
+  });
+  console.log('  ✅ user: No module permissions');
 
   // Step 4: Create users -- every user has email, phone, and a proper role
   console.log('\n👤 Step 4: Seeding test users...');
   const usersToSeed = [
     { email: 'admin@test.com', password: 'admin123', phone: '+1234567890', role: roleMap['super_admin'], created_by: null },
+    { email: 'manager@test.com', password: 'manager123', phone: '+1234567892', role: roleMap['app_manager'] },
     { email: 'user@test.com', password: 'user123', phone: '+1234567891', role: roleMap['user'] },
     { email: 'org@test.com', password: 'org123', phone: '+1234567893', role: roleMap['organization_admin'] },
     { email: 'sponsor@test.com', password: 'sponsor123', phone: '+1234567894', role: roleMap['sponsor_admin'] },

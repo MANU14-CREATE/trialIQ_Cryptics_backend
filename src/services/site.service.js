@@ -5,12 +5,30 @@ const prisma = new PrismaClient();
 
 /**
  * Get all sites
+ * @param {string} organizationId - Optional organization ID filter
+ * @param {string} currentUserId - Current logged-in user ID
+ * @param {string} currentUserRole - Current user's role name
  */
-export const getAllSites = async (organizationId = null) => {
+export const getAllSites = async (organizationId = null, currentUserId = null, currentUserRole = null) => {
   const where = {};
-  if (organizationId) {
+  
+  // If user is organization_admin, only show sites belonging to their organization
+  if (currentUserRole === 'organization_admin' && currentUserId) {
+    const userOrganization = await prisma.organization.findUnique({
+      where: { user_id: currentUserId },
+    });
+    if (userOrganization) {
+      where.organization_id = userOrganization.id;
+    } else {
+      // If organization user doesn't have an organization, return empty
+      return [];
+    }
+  } else if (organizationId) {
+    // If super_admin or app_manager, allow filtering by organization_id
     where.organization_id = organizationId;
   }
+  // If user is site_manager, they can only see their own site (handled in getById)
+  // If user is provider, they can only see their own site (handled in getById)
 
   return await prisma.site.findMany({
     where,
