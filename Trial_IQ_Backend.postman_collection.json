@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "trial-iq-backend-api",
 		"name": "Trial IQ Backend API",
-		"description": "Complete API collection for Trial IQ Backend - Authentication API with JWT and Refresh Tokens",
+		"description": "Complete API collection for Trial IQ Backend - Full API with Authentication, Users, Modules, Roles, Organizations, Sponsors, Sites, and Providers",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -58,7 +58,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"newuser@example.com\",\n  \"password\": \"password123\",\n  \"role\": \"user\"\n}"
+							"raw": "{\n  \"email\": \"newuser@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/auth/register",
@@ -71,12 +71,12 @@
 								"register"
 							]
 						},
-						"description": "Register a new user. Role is optional (defaults to 'user'). Valid roles: 'user', 'admin'"
+						"description": "Register a new user. At least one of email or phone must be provided."
 					},
 					"response": []
 				},
 				{
-					"name": "Login User",
+					"name": "Login User (Email)",
 					"event": [
 						{
 							"listen": "test",
@@ -117,7 +117,99 @@
 								"login"
 							]
 						},
-						"description": "Login user. Returns accessToken in response and sets refreshToken in HTTP-only cookie."
+						"description": "Login user using email. Returns accessToken in response and sets refreshToken in HTTP-only cookie."
+					},
+					"response": []
+				},
+				{
+					"name": "Login User (Phone)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    if (response.data.accessToken) {",
+									"        pm.environment.set('access_token', response.data.accessToken);",
+									"        console.log('Access token saved to environment');",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"phone\": \"+1234567890\",\n  \"password\": \"user123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"description": "Login user using phone number. Returns accessToken in response and sets refreshToken in HTTP-only cookie."
+					},
+					"response": []
+				},
+				{
+					"name": "Login User (Identifier)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    if (response.data.accessToken) {",
+									"        pm.environment.set('access_token', response.data.accessToken);",
+									"        console.log('Access token saved to environment');",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"identifier\": \"user@test.com\",\n  \"password\": \"user123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"description": "Login user using identifier (email or phone). Returns accessToken in response and sets refreshToken in HTTP-only cookie."
 					},
 					"response": []
 				},
@@ -205,7 +297,1191 @@
 								"me"
 							]
 						},
-						"description": "Get current authenticated user information. Requires valid access token in Authorization header."
+						"description": "Get current authenticated user information. Requires valid access token. Permission: None required (authenticated users only)"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Users",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Get all users in the system. Permission: users:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/users/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "User ID"
+								}
+							]
+						},
+						"description": "Get a specific user by ID. Permission: users:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Update User",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"role_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "User ID"
+								}
+							]
+						},
+						"description": "Update user information. All fields are optional. Permission: users:edit"
+					},
+					"response": []
+				},
+				{
+					"name": "Assign Role to User",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/:id/role",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								":id",
+								"role"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "User ID"
+								}
+							]
+						},
+						"description": "Assign a role to a user. Permission: users:edit"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/users/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "User ID"
+								}
+							]
+						},
+						"description": "Delete a user from the system. Permission: users:delete"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Modules",
+			"item": [
+				{
+					"name": "Get All Modules",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/modules",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"modules"
+							]
+						},
+						"description": "Get all modules in the system. Permission: modules:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Module by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/modules/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"modules",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Module ID"
+								}
+							]
+						},
+						"description": "Get a specific module by ID. Permission: modules:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Module",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"module_name\",\n  \"description\": \"Module description\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/modules",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"modules"
+							]
+						},
+						"description": "Create a new module. Description is optional. Permission: modules:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Module",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"updated_name\",\n  \"description\": \"Updated description\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/modules/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"modules",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Module ID"
+								}
+							]
+						},
+						"description": "Update a module. All fields are optional. Permission: modules:edit or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Module",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/modules/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"modules",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Module ID"
+								}
+							]
+						},
+						"description": "Delete a module. Permission: modules:delete or super_admin"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Roles",
+			"item": [
+				{
+					"name": "Get All Roles",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/roles?entity_type=none&entity_id=uuid",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles"
+							],
+							"query": [
+								{
+									"key": "entity_type",
+									"value": "none",
+									"description": "Filter by entity type (none, organization, sponsor, site, provider)",
+									"disabled": true
+								},
+								{
+									"key": "entity_id",
+									"value": "uuid",
+									"description": "Filter by entity ID",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Get all roles in the system. Query parameters are optional. Permission: roles:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Role by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/roles/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Role ID"
+								}
+							]
+						},
+						"description": "Get a specific role by ID with permissions. Permission: roles:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Role",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"custom-role\",\n  \"description\": \"Custom role description\",\n  \"entity_type\": \"none\",\n  \"entity_id\": \"uuid\",\n  \"permissions\": [\n    {\n      \"module_id\": \"uuid\",\n      \"can_view\": true,\n      \"can_create\": false,\n      \"can_edit\": false,\n      \"can_delete\": false\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/roles",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles"
+							]
+						},
+						"description": "Create a new role. Description, entity_id, and permissions are optional. Valid entity_type: none, organization, sponsor, site, provider. Permission: roles:create"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Role",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"updated-role-name\",\n  \"description\": \"Updated description\",\n  \"entity_type\": \"organization\",\n  \"entity_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/roles/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Role ID"
+								}
+							]
+						},
+						"description": "Update a role (name, description, entity_type, entity_id). All fields are optional. Permission: roles:edit"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Role Permissions",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"permissions\": [\n    {\n      \"module_id\": \"uuid\",\n      \"can_view\": true,\n      \"can_create\": true,\n      \"can_edit\": true,\n      \"can_delete\": false\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/roles/:id/permissions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles",
+								":id",
+								"permissions"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Role ID"
+								}
+							]
+						},
+						"description": "Update permissions for a role. Permission: roles:edit"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Role",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/roles/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"roles",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Role ID"
+								}
+							]
+						},
+						"description": "Delete a role. Permission: roles:delete"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Organizations",
+			"item": [
+				{
+					"name": "Get All Organizations",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/organizations",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"organizations"
+							]
+						},
+						"description": "Get all organizations in the system. Permission: organizations:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Organization by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/organizations/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"organizations",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Organization ID"
+								}
+							]
+						},
+						"description": "Get a specific organization by ID. Permission: organizations:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Organization",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"user_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/organizations",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"organizations"
+							]
+						},
+						"description": "Create a new organization. Permission: organizations:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Organization",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/organizations/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"organizations",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Organization ID"
+								}
+							]
+						},
+						"description": "Delete an organization. Permission: organizations:delete or super_admin"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Sponsors",
+			"item": [
+				{
+					"name": "Get All Sponsors",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sponsors",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sponsors"
+							]
+						},
+						"description": "Get all sponsors in the system. Permission: sponsors:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Sponsor by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sponsors/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sponsors",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Sponsor ID"
+								}
+							]
+						},
+						"description": "Get a specific sponsor by ID. Permission: sponsors:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Sponsor",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"user_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/sponsors",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sponsors"
+							]
+						},
+						"description": "Create a new sponsor. Permission: sponsors:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Sponsor",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sponsors/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sponsors",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Sponsor ID"
+								}
+							]
+						},
+						"description": "Delete a sponsor. Permission: sponsors:delete or super_admin"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Sites",
+			"item": [
+				{
+					"name": "Get All Sites",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sites?organization_id=uuid",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sites"
+							],
+							"query": [
+								{
+									"key": "organization_id",
+									"value": "uuid",
+									"description": "Filter sites by organization ID",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Get all sites in the system. Query parameter organization_id is optional. Permission: sites:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Site by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sites/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sites",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Site ID"
+								}
+							]
+						},
+						"description": "Get a specific site by ID. Permission: sites:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Site",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"user_id\": \"uuid\",\n  \"organization_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/sites",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sites"
+							]
+						},
+						"description": "Create a new site. organization_id is optional. Permission: sites:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Site",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"organization_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/sites/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sites",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Site ID"
+								}
+							]
+						},
+						"description": "Update a site. Permission: sites:edit or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Site",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/sites/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"sites",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Site ID"
+								}
+							]
+						},
+						"description": "Delete a site. Permission: sites:delete or super_admin"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Providers",
+			"item": [
+				{
+					"name": "Get All Providers",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/providers?site_id=uuid",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"providers"
+							],
+							"query": [
+								{
+									"key": "site_id",
+									"value": "uuid",
+									"description": "Filter providers by site ID",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Get all providers in the system. Query parameter site_id is optional. Permission: providers:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Provider by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/providers/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"providers",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Provider ID"
+								}
+							]
+						},
+						"description": "Get a specific provider by ID. Permission: providers:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Provider",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"user_id\": \"uuid\",\n  \"site_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/providers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"providers"
+							]
+						},
+						"description": "Create a new provider. site_id is optional. Permission: providers:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Provider",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"site_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/providers/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"providers",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Provider ID"
+								}
+							]
+						},
+						"description": "Update a provider. Permission: providers:edit or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Provider",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/providers/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"providers",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Provider ID"
+								}
+							]
+						},
+						"description": "Delete a provider. Permission: providers:delete or super_admin"
 					},
 					"response": []
 				}
@@ -225,4 +1501,3 @@
 		}
 	]
 }
-

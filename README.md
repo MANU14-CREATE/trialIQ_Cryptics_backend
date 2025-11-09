@@ -1,6 +1,6 @@
-# Trial IQ Backend - Authentication API
+# Trial IQ Backend
 
-A production-ready Node.js 20+ authentication API with JWT-based authentication, refresh tokens, and secure password hashing using Argon2.
+A production-ready Node.js 20+ backend API for Trial IQ management system with JWT-based authentication, role-based access control (RBAC), and comprehensive entity management (Organizations, Sponsors, Sites, Providers, Users, Roles, Modules).
 
 ## 🧱 Tech Stack
 
@@ -18,24 +18,42 @@ A production-ready Node.js 20+ authentication API with JWT-based authentication,
 ```
 src/
 ├── config/
-│   └── env.js              # Environment configuration
+│   └── env.js                    # Environment configuration
 ├── controllers/
-│   ├── auth.controller.js  # Authentication endpoints
-│   └── user.controller.js  # User endpoints
+│   ├── auth.controller.js        # Authentication endpoints
+│   ├── user.controller.js        # User management endpoints
+│   ├── role.controller.js        # Role management endpoints
+│   ├── module.controller.js      # Module management endpoints
+│   ├── organization.controller.js # Organization management endpoints
+│   ├── sponsor.controller.js     # Sponsor management endpoints
+│   ├── site.controller.js        # Site management endpoints
+│   └── provider.controller.js    # Provider management endpoints
 ├── middleware/
-│   ├── auth.middleware.js  # JWT authentication
-│   ├── rateLimiter.js     # Rate limiting
-│   └── errorHandler.js    # Global error handler
-├── prisma/
-│   └── schema.prisma      # Database schema
+│   ├── auth.middleware.js        # JWT authentication
+│   ├── authorization.middleware.js # Role-based authorization
+│   ├── rateLimiter.js           # Rate limiting
+│   └── errorHandler.js          # Global error handler
 ├── routes/
-│   ├── auth.routes.js     # Auth routes
-│   └── user.routes.js     # User routes
+│   ├── auth.routes.js           # Auth routes
+│   ├── user.routes.js           # User routes
+│   ├── role.routes.js           # Role routes
+│   ├── module.routes.js         # Module routes
+│   ├── organization.routes.js   # Organization routes
+│   ├── sponsor.routes.js        # Sponsor routes
+│   ├── site.routes.js           # Site routes
+│   └── provider.routes.js       # Provider routes
 ├── services/
-│   └── auth.service.js    # Business logic
+│   ├── auth.service.js          # Authentication business logic
+│   ├── user.service.js          # User business logic (via auth.service)
+│   ├── role.service.js          # Role business logic
+│   ├── module.service.js        # Module business logic
+│   ├── organization.service.js  # Organization business logic
+│   ├── sponsor.service.js       # Sponsor business logic
+│   ├── site.service.js          # Site business logic
+│   └── provider.service.js      # Provider business logic
 ├── utils/
-│   └── jwt.js             # JWT utilities
-└── index.js               # Main server file
+│   └── jwt.js                   # JWT utilities
+└── index.js                     # Main server file
 ```
 
 ## 🚀 Getting Started
@@ -109,140 +127,273 @@ src/
 
 ## 📡 API Endpoints
 
-### Authentication Routes
+All protected routes require authentication via `Authorization: Bearer <accessToken>` header.
 
+### Authentication Routes (Public)
+
+#### Register User
 - `POST /api/auth/register` - Register a new user
   ```json
   {
-    "email": "user@example.com",
+    "email": "user@example.com",  // optional if phone provided
     "password": "securepassword123",
-    "role": "user" // optional, defaults to "user"
+    "phone": "+1234567890"  // optional if email provided
   }
   ```
+  **Note:** At least one of `email` or `phone` must be provided.
 
+#### Login User
 - `POST /api/auth/login` - Login user
+  ```json
+  {
+    "identifier": "user@example.com",  // Can use identifier, email, or phone
+    "password": "securepassword123"
+  }
+  ```
+  **Alternative formats:**
   ```json
   {
     "email": "user@example.com",
     "password": "securepassword123"
   }
   ```
-  Returns: `accessToken` in response, `refreshToken` in HTTP-only cookie
+  ```json
+  {
+    "phone": "+1234567890",
+    "password": "securepassword123"
+  }
+  ```
+  **Returns:** `accessToken` in response, `refreshToken` in HTTP-only cookie
 
+#### Refresh Token
 - `POST /api/auth/refresh` - Refresh access token
   - Uses `refreshToken` from HTTP-only cookie
   - Returns new `accessToken`
 
+#### Logout
 - `POST /api/auth/logout` - Logout user
   - Clears `refreshToken` cookie
 
 ### User Routes (Protected)
 
 - `GET /api/users/me` - Get current authenticated user
-  - Requires `Authorization: Bearer <accessToken>` header
+  - **Permission:** None required (authenticated users only)
 
-### Permission Routes (Protected)
+- `GET /api/users` - Get all users
+  - **Permission:** `users:view`
 
-All permission routes require authentication via `Authorization: Bearer <accessToken>` header.
+- `GET /api/users/:id` - Get user by ID
+  - **Permission:** `users:view`
 
-- `GET /api/permissions` - Get all permissions
+- `PUT /api/users/:id` - Update user
+  - **Permission:** `users:edit`
   ```json
   {
-    "success": true,
-    "data": {
-      "permissions": [
-        {
-          "id": "uuid",
-          "name": "manage_users",
-          "description": null,
-          "createdAt": "2024-01-01T00:00:00.000Z",
-          "updatedAt": "2024-01-01T00:00:00.000Z"
-        }
-      ]
-    }
+    "email": "newemail@example.com",  // optional
+    "phone": "+1234567890",  // optional
+    "role_id": "uuid"  // optional
   }
   ```
 
-- `GET /api/permissions/:id` - Get permission by ID
-
-- `POST /api/permissions` - Create a new permission
+- `PUT /api/users/:id/role` - Assign role to user
+  - **Permission:** `users:edit`
   ```json
   {
-    "name": "manage_users",
-    "description": "Can manage users" // optional
+    "role_id": "uuid"
   }
   ```
 
-- `PUT /api/permissions/:id` - Update a permission
+- `DELETE /api/users/:id` - Delete user
+  - **Permission:** `users:delete`
+
+### Module Routes (Protected)
+
+- `GET /api/modules` - Get all modules
+  - **Permission:** `modules:view` or `super_admin`
+
+- `GET /api/modules/:id` - Get module by ID
+  - **Permission:** `modules:view` or `super_admin`
+
+- `POST /api/modules` - Create a new module
+  - **Permission:** `modules:create` or `super_admin`
   ```json
   {
-    "name": "manage_users", // optional
-    "description": "Updated description" // optional
+    "name": "module_name",
+    "description": "Module description"  // optional
   }
   ```
 
-- `DELETE /api/permissions/:id` - Delete a permission
+- `PUT /api/modules/:id` - Update module
+  - **Permission:** `modules:edit` or `super_admin`
+  ```json
+  {
+    "name": "updated_name",  // optional
+    "description": "Updated description"  // optional
+  }
+  ```
+
+- `DELETE /api/modules/:id` - Delete module
+  - **Permission:** `modules:delete` or `super_admin`
 
 ### Role Routes (Protected)
 
-All role routes require authentication via `Authorization: Bearer <accessToken>` header.
-
-- `GET /api/roles` - Get all roles with their permissions
-  ```json
-  {
-    "success": true,
-    "data": {
-      "roles": [
-        {
-          "id": "uuid",
-          "name": "super-admin",
-          "description": null,
-          "permissions": [
-            {
-              "id": "uuid",
-              "name": "manage_users",
-              "description": null
-            }
-          ],
-          "createdAt": "2024-01-01T00:00:00.000Z",
-          "updatedAt": "2024-01-01T00:00:00.000Z"
-        }
-      ]
-    }
-  }
-  ```
+- `GET /api/roles` - Get all roles
+  - **Query params:** `entity_type` (optional), `entity_id` (optional)
+  - **Permission:** `roles:view`
 
 - `GET /api/roles/:id` - Get role by ID with permissions
+  - **Permission:** `roles:view`
 
 - `POST /api/roles` - Create a new role
+  - **Permission:** `roles:create`
   ```json
   {
     "name": "custom-role",
-    "description": "Custom role description", // optional
-    "permissionIds": ["uuid1", "uuid2"] // optional, array of permission IDs
+    "description": "Custom role description",  // optional
+    "entity_type": "none",  // "none" | "organization" | "sponsor" | "site" | "provider"
+    "entity_id": "uuid",  // optional, required if entity_type is not "none"
+    "permissions": [  // optional
+      {
+        "module_id": "uuid",
+        "can_view": true,
+        "can_create": false,
+        "can_edit": false,
+        "can_delete": false
+      }
+    ]
   }
   ```
 
-- `PUT /api/roles/:id` - Update a role (name/description only)
+- `PUT /api/roles/:id` - Update role
+  - **Permission:** `roles:edit`
   ```json
   {
-    "name": "updated-role-name", // optional
-    "description": "Updated description" // optional
+    "name": "updated-role-name",  // optional
+    "description": "Updated description",  // optional
+    "entity_type": "organization",  // optional
+    "entity_id": "uuid"  // optional
   }
   ```
 
 - `PUT /api/roles/:id/permissions` - Update role permissions
+  - **Permission:** `roles:edit`
   ```json
   {
-    "permissionIds": ["uuid1", "uuid2"] // array of permission IDs
+    "permissions": [
+      {
+        "module_id": "uuid",
+        "can_view": true,
+        "can_create": true,
+        "can_edit": true,
+        "can_delete": false
+      }
+    ]
   }
   ```
 
-- `DELETE /api/roles/:id` - Delete a role
+- `DELETE /api/roles/:id` - Delete role
+  - **Permission:** `roles:delete`
+
+### Organization Routes (Protected)
+
+- `GET /api/organizations` - Get all organizations
+  - **Permission:** `organizations:view` or `super_admin`
+
+- `GET /api/organizations/:id` - Get organization by ID
+  - **Permission:** `organizations:view` or `super_admin`
+
+- `POST /api/organizations` - Create a new organization
+  - **Permission:** `organizations:create` or `super_admin`
+  ```json
+  {
+    "user_id": "uuid"
+  }
+  ```
+
+- `DELETE /api/organizations/:id` - Delete organization
+  - **Permission:** `organizations:delete` or `super_admin`
+
+### Sponsor Routes (Protected)
+
+- `GET /api/sponsors` - Get all sponsors
+  - **Permission:** `sponsors:view` or `super_admin`
+
+- `GET /api/sponsors/:id` - Get sponsor by ID
+  - **Permission:** `sponsors:view` or `super_admin`
+
+- `POST /api/sponsors` - Create a new sponsor
+  - **Permission:** `sponsors:create` or `super_admin`
+  ```json
+  {
+    "user_id": "uuid"
+  }
+  ```
+
+- `DELETE /api/sponsors/:id` - Delete sponsor
+  - **Permission:** `sponsors:delete` or `super_admin`
+
+### Site Routes (Protected)
+
+- `GET /api/sites` - Get all sites
+  - **Query params:** `organization_id` (optional)
+  - **Permission:** `sites:view` or `super_admin`
+
+- `GET /api/sites/:id` - Get site by ID
+  - **Permission:** `sites:view` or `super_admin`
+
+- `POST /api/sites` - Create a new site
+  - **Permission:** `sites:create` or `super_admin`
+  ```json
+  {
+    "user_id": "uuid",
+    "organization_id": "uuid"  // optional
+  }
+  ```
+
+- `PUT /api/sites/:id` - Update site
+  - **Permission:** `sites:edit` or `super_admin`
+  ```json
+  {
+    "organization_id": "uuid"  // optional
+  }
+  ```
+
+- `DELETE /api/sites/:id` - Delete site
+  - **Permission:** `sites:delete` or `super_admin`
+
+### Provider Routes (Protected)
+
+- `GET /api/providers` - Get all providers
+  - **Query params:** `site_id` (optional)
+  - **Permission:** `providers:view` or `super_admin`
+
+- `GET /api/providers/:id` - Get provider by ID
+  - **Permission:** `providers:view` or `super_admin`
+
+- `POST /api/providers` - Create a new provider
+  - **Permission:** `providers:create` or `super_admin`
+  ```json
+  {
+    "user_id": "uuid",
+    "site_id": "uuid"  // optional
+  }
+  ```
+
+- `PUT /api/providers/:id` - Update provider
+  - **Permission:** `providers:edit` or `super_admin`
+  ```json
+  {
+    "site_id": "uuid"  // optional
+  }
+  ```
+
+- `DELETE /api/providers/:id` - Delete provider
+  - **Permission:** `providers:delete` or `super_admin`
 
 ### Health Check
 
 - `GET /health` - Server health check
+  - **Public endpoint** - No authentication required
 
 ## 🔐 Security Features
 
@@ -388,9 +539,22 @@ curl -X POST http://localhost:4000/api/auth/register \
 
 **Login:**
 ```bash
+# Using email
 curl -X POST http://localhost:4000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"user@test.com","password":"user123"}' \
+  -c cookies.txt
+
+# Using phone
+curl -X POST http://localhost:4000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"+1234567890","password":"user123"}' \
+  -c cookies.txt
+
+# Using identifier
+curl -X POST http://localhost:4000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"identifier":"user@test.com","password":"user123"}' \
   -c cookies.txt
 ```
 

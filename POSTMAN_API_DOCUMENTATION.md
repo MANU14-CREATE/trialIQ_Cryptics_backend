@@ -1,5 +1,7 @@
 # Postman API Documentation
 
+Complete API documentation for Trial IQ Backend with all endpoints, request/response formats, and authentication requirements.
+
 ## 📥 Import Collection
 
 1. Open Postman
@@ -14,15 +16,32 @@ Create a Postman Environment with these variables:
 - `base_url`: `http://localhost:4000` (or your server URL)
 - `access_token`: (will be auto-populated after login)
 
+## 🔐 Authentication
+
+Most endpoints require authentication via JWT Bearer token in the Authorization header:
+```
+Authorization: Bearer <access_token>
+```
+
+**Getting an Access Token:**
+1. Login using `/api/auth/login` endpoint
+2. Copy the `accessToken` from the response
+3. Set it in your Postman environment variable `access_token`
+4. The collection will automatically use this token for protected endpoints
+
+---
+
 ## 📡 API Endpoints
 
-### 1. Health Check
+### Health Check
 
-**GET** `/health`
+#### GET `/health`
 
-Check if the server is running.
+Check if the server is running (Public endpoint).
 
-**Response:**
+**Headers:** None required
+
+**Success Response (200):**
 ```json
 {
   "success": true,
@@ -33,11 +52,13 @@ Check if the server is running.
 
 ---
 
-### 2. Register User
+## 🔑 Authentication Endpoints
 
-**POST** `/api/auth/register`
+### Register User
 
-Register a new user account.
+#### POST `/api/auth/register`
+
+Register a new user account (Public endpoint).
 
 **Headers:**
 ```
@@ -48,12 +69,12 @@ Content-Type: application/json
 ```json
 {
   "email": "newuser@example.com",
-  "password": "password123",
-  "role": "user"
+  "password": "securepassword123",
+  "phone": "+1234567890"
 }
 ```
 
-**Note:** `role` is optional. Valid values: `"user"` or `"admin"`. Defaults to `"user"`.
+**Note:** At least one of `email` or `phone` must be provided. Both are optional individually but at least one is required.
 
 **Success Response (201):**
 ```json
@@ -64,9 +85,10 @@ Content-Type: application/json
     "user": {
       "id": "uuid",
       "email": "newuser@example.com",
-      "role": "user",
-      "createdAt": "2024-01-01T00:00:00.000Z",
-      "updatedAt": "2024-01-01T00:00:00.000Z"
+      "phone": "+1234567890",
+      "role_id": null,
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
     }
   }
 }
@@ -85,21 +107,37 @@ Content-Type: application/json
 
 ---
 
-### 3. Login User
+### Login User
 
-**POST** `/api/auth/login`
+#### POST `/api/auth/login`
 
-Login with email and password. Returns access token and sets refresh token in HTTP-only cookie.
+Login with email/phone/identifier and password. Returns access token and sets refresh token in HTTP-only cookie (Public endpoint).
 
 **Headers:**
 ```
 Content-Type: application/json
 ```
 
-**Body (JSON):**
+**Body (JSON) - Option 1 (Using identifier):**
+```json
+{
+  "identifier": "user@test.com",
+  "password": "user123"
+}
+```
+
+**Body (JSON) - Option 2 (Using email):**
 ```json
 {
   "email": "user@test.com",
+  "password": "user123"
+}
+```
+
+**Body (JSON) - Option 3 (Using phone):**
+```json
+{
+  "phone": "+1234567890",
   "password": "user123"
 }
 ```
@@ -113,36 +151,42 @@ Content-Type: application/json
     "user": {
       "id": "uuid",
       "email": "user@test.com",
-      "role": "user",
-      "createdAt": "2024-01-01T00:00:00.000Z",
-      "updatedAt": "2024-01-01T00:00:00.000Z"
+      "phone": "+1234567890",
+      "role_id": "uuid",
+      "role": {
+        "id": "uuid",
+        "name": "super-admin",
+        "permissions": [...]
+      },
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
     },
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
   }
 }
 ```
 
-**Note:** The `refreshToken` is automatically set as an HTTP-only cookie. The access token should be saved for subsequent requests.
+**Note:** The `refreshToken` is automatically set as an HTTP-only cookie. Save the `accessToken` for subsequent requests.
 
 **Error Response (401):**
 ```json
 {
   "success": false,
   "error": {
-    "message": "Invalid email or password"
+    "message": "Invalid email/phone or password"
   }
 }
 ```
 
 ---
 
-### 4. Refresh Token
+### Refresh Token
 
-**POST** `/api/auth/refresh`
+#### POST `/api/auth/refresh`
 
-Refresh the access token using the refresh token from cookie.
+Refresh the access token using the refresh token from cookie (Public endpoint).
 
-**Headers:** None required (uses cookie)
+**Headers:** None required (uses HTTP-only cookie)
 
 **Note:** You must have logged in first to set the refresh token cookie.
 
@@ -169,11 +213,11 @@ Refresh the access token using the refresh token from cookie.
 
 ---
 
-### 5. Logout User
+### Logout User
 
-**POST** `/api/auth/logout`
+#### POST `/api/auth/logout`
 
-Logout user by clearing the refresh token cookie.
+Logout user by clearing the refresh token cookie (Public endpoint).
 
 **Headers:** None required
 
@@ -187,9 +231,11 @@ Logout user by clearing the refresh token cookie.
 
 ---
 
-### 6. Get Current User (Protected)
+## 👤 User Endpoints (Protected)
 
-**GET** `/api/users/me`
+### Get Current User
+
+#### GET `/api/users/me`
 
 Get information about the currently authenticated user.
 
@@ -197,6 +243,8 @@ Get information about the currently authenticated user.
 ```
 Authorization: Bearer <access_token>
 ```
+
+**Permission:** None required (authenticated users only)
 
 **Success Response (200):**
 ```json
@@ -206,21 +254,1120 @@ Authorization: Bearer <access_token>
     "user": {
       "id": "uuid",
       "email": "user@test.com",
-      "role": "user",
-      "createdAt": "2024-01-01T00:00:00.000Z",
-      "updatedAt": "2024-01-01T00:00:00.000Z"
+      "phone": "+1234567890",
+      "role_id": "uuid",
+      "role": {...},
+      "organization": {...},
+      "sponsor": {...},
+      "site": {...},
+      "provider": {...},
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
     }
   }
 }
 ```
 
-**Error Response (401):**
+---
+
+### Get All Users
+
+#### GET `/api/users`
+
+Get all users in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `users:view`
+
+**Success Response (200):**
 ```json
 {
-  "success": false,
-  "error": {
-    "message": "Invalid or expired token"
+  "success": true,
+  "data": {
+    "users": [...]
   }
+}
+```
+
+---
+
+### Get User by ID
+
+#### GET `/api/users/:id`
+
+Get a specific user by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `users:view`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "user": {...}
+  }
+}
+```
+
+---
+
+### Update User
+
+#### PUT `/api/users/:id`
+
+Update user information.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `users:edit`
+
+**Body (JSON):**
+```json
+{
+  "email": "newemail@example.com",
+  "phone": "+1234567890",
+  "role_id": "uuid"
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "User updated successfully",
+  "data": {
+    "user": {...}
+  }
+}
+```
+
+---
+
+### Assign Role to User
+
+#### PUT `/api/users/:id/role`
+
+Assign a role to a user.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `users:edit`
+
+**Body (JSON):**
+```json
+{
+  "role_id": "uuid"
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Role assigned successfully",
+  "data": {
+    "user": {...}
+  }
+}
+```
+
+---
+
+### Delete User
+
+#### DELETE `/api/users/:id`
+
+Delete a user from the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `users:delete`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "User deleted successfully"
+}
+```
+
+---
+
+## 📦 Module Endpoints (Protected)
+
+### Get All Modules
+
+#### GET `/api/modules`
+
+Get all modules in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `modules:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "modules": [
+      {
+        "id": "uuid",
+        "name": "users",
+        "description": "User management module",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Module by ID
+
+#### GET `/api/modules/:id`
+
+Get a specific module by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `modules:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "module": {...}
+  }
+}
+```
+
+---
+
+### Create Module
+
+#### POST `/api/modules`
+
+Create a new module.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `modules:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "name": "module_name",
+  "description": "Module description"
+}
+```
+
+**Note:** `description` is optional.
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Module created successfully",
+  "data": {
+    "module": {...}
+  }
+}
+```
+
+---
+
+### Update Module
+
+#### PUT `/api/modules/:id`
+
+Update a module.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `modules:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "name": "updated_name",
+  "description": "Updated description"
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Module updated successfully",
+  "data": {
+    "module": {...}
+  }
+}
+```
+
+---
+
+### Delete Module
+
+#### DELETE `/api/modules/:id`
+
+Delete a module.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `modules:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Module deleted successfully"
+}
+```
+
+---
+
+## 🎭 Role Endpoints (Protected)
+
+### Get All Roles
+
+#### GET `/api/roles`
+
+Get all roles in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `entity_type` (optional): Filter by entity type (`none`, `organization`, `sponsor`, `site`, `provider`)
+- `entity_id` (optional): Filter by entity ID
+
+**Permission:** `roles:view`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "roles": [
+      {
+        "id": "uuid",
+        "name": "super-admin",
+        "description": "Super administrator role",
+        "entity_type": "none",
+        "entity_id": null,
+        "permissions": [...],
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Role by ID
+
+#### GET `/api/roles/:id`
+
+Get a specific role by ID with permissions.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `roles:view`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "role": {
+      "id": "uuid",
+      "name": "custom-role",
+      "description": "Custom role description",
+      "entity_type": "organization",
+      "entity_id": "uuid",
+      "permissions": [
+        {
+          "id": "uuid",
+          "module_id": "uuid",
+          "module": {
+            "id": "uuid",
+            "name": "users",
+            "description": "User management module"
+          },
+          "can_view": true,
+          "can_create": true,
+          "can_edit": true,
+          "can_delete": false
+        }
+      ],
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### Create Role
+
+#### POST `/api/roles`
+
+Create a new role.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `roles:create`
+
+**Body (JSON):**
+```json
+{
+  "name": "custom-role",
+  "description": "Custom role description",
+  "entity_type": "none",
+  "entity_id": "uuid",
+  "permissions": [
+    {
+      "module_id": "uuid",
+      "can_view": true,
+      "can_create": false,
+      "can_edit": false,
+      "can_delete": false
+    }
+  ]
+}
+```
+
+**Note:** 
+- `description`, `entity_id`, and `permissions` are optional
+- `entity_type` defaults to `"none"` if not provided
+- Valid `entity_type` values: `"none"`, `"organization"`, `"sponsor"`, `"site"`, `"provider"`
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Role created successfully",
+  "data": {
+    "role": {...}
+  }
+}
+```
+
+---
+
+### Update Role
+
+#### PUT `/api/roles/:id`
+
+Update a role (name, description, entity_type, entity_id).
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `roles:edit`
+
+**Body (JSON):**
+```json
+{
+  "name": "updated-role-name",
+  "description": "Updated description",
+  "entity_type": "organization",
+  "entity_id": "uuid"
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Role updated successfully",
+  "data": {
+    "role": {...}
+  }
+}
+```
+
+---
+
+### Update Role Permissions
+
+#### PUT `/api/roles/:id/permissions`
+
+Update permissions for a role.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `roles:edit`
+
+**Body (JSON):**
+```json
+{
+  "permissions": [
+    {
+      "module_id": "uuid",
+      "can_view": true,
+      "can_create": true,
+      "can_edit": true,
+      "can_delete": false
+    }
+  ]
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Role permissions updated successfully",
+  "data": {
+    "role": {...}
+  }
+}
+```
+
+---
+
+### Delete Role
+
+#### DELETE `/api/roles/:id`
+
+Delete a role.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `roles:delete`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Role deleted successfully"
+}
+```
+
+---
+
+## 🏢 Organization Endpoints (Protected)
+
+### Get All Organizations
+
+#### GET `/api/organizations`
+
+Get all organizations in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "organizations": [
+      {
+        "id": "uuid",
+        "user_id": "uuid",
+        "user": {...},
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Organization by ID
+
+#### GET `/api/organizations/:id`
+
+Get a specific organization by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "organization": {...}
+  }
+}
+```
+
+---
+
+### Create Organization
+
+#### POST `/api/organizations`
+
+Create a new organization.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `organizations:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "user_id": "uuid"
+}
+```
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Organization created successfully",
+  "data": {
+    "organization": {...}
+  }
+}
+```
+
+---
+
+### Delete Organization
+
+#### DELETE `/api/organizations/:id`
+
+Delete an organization.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Organization deleted successfully"
+}
+```
+
+---
+
+## 💼 Sponsor Endpoints (Protected)
+
+### Get All Sponsors
+
+#### GET `/api/sponsors`
+
+Get all sponsors in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "sponsors": [
+      {
+        "id": "uuid",
+        "user_id": "uuid",
+        "user": {...},
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Sponsor by ID
+
+#### GET `/api/sponsors/:id`
+
+Get a specific sponsor by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "sponsor": {...}
+  }
+}
+```
+
+---
+
+### Create Sponsor
+
+#### POST `/api/sponsors`
+
+Create a new sponsor.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `sponsors:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "user_id": "uuid"
+}
+```
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Sponsor created successfully",
+  "data": {
+    "sponsor": {...}
+  }
+}
+```
+
+---
+
+### Delete Sponsor
+
+#### DELETE `/api/sponsors/:id`
+
+Delete a sponsor.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Sponsor deleted successfully"
+}
+```
+
+---
+
+## 🏥 Site Endpoints (Protected)
+
+### Get All Sites
+
+#### GET `/api/sites`
+
+Get all sites in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `organization_id` (optional): Filter sites by organization ID
+
+**Permission:** `sites:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "sites": [
+      {
+        "id": "uuid",
+        "user_id": "uuid",
+        "user": {...},
+        "organization_id": "uuid",
+        "organization": {...},
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Site by ID
+
+#### GET `/api/sites/:id`
+
+Get a specific site by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sites:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "site": {...}
+  }
+}
+```
+
+---
+
+### Create Site
+
+#### POST `/api/sites`
+
+Create a new site.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `sites:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "user_id": "uuid",
+  "organization_id": "uuid"
+}
+```
+
+**Note:** `organization_id` is optional.
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Site created successfully",
+  "data": {
+    "site": {...}
+  }
+}
+```
+
+---
+
+### Update Site
+
+#### PUT `/api/sites/:id`
+
+Update a site.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `sites:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "organization_id": "uuid"
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Site updated successfully",
+  "data": {
+    "site": {...}
+  }
+}
+```
+
+---
+
+### Delete Site
+
+#### DELETE `/api/sites/:id`
+
+Delete a site.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sites:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Site deleted successfully"
+}
+```
+
+---
+
+## 👨‍⚕️ Provider Endpoints (Protected)
+
+### Get All Providers
+
+#### GET `/api/providers`
+
+Get all providers in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `site_id` (optional): Filter providers by site ID
+
+**Permission:** `providers:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "providers": [
+      {
+        "id": "uuid",
+        "user_id": "uuid",
+        "user": {...},
+        "site_id": "uuid",
+        "site": {...},
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Provider by ID
+
+#### GET `/api/providers/:id`
+
+Get a specific provider by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `providers:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "provider": {...}
+  }
+}
+```
+
+---
+
+### Create Provider
+
+#### POST `/api/providers`
+
+Create a new provider.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `providers:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "user_id": "uuid",
+  "site_id": "uuid"
+}
+```
+
+**Note:** `site_id` is optional.
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Provider created successfully",
+  "data": {
+    "provider": {...}
+  }
+}
+```
+
+---
+
+### Update Provider
+
+#### PUT `/api/providers/:id`
+
+Update a provider.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `providers:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "site_id": "uuid"
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Provider updated successfully",
+  "data": {
+    "provider": {...}
+  }
+}
+```
+
+---
+
+### Delete Provider
+
+#### DELETE `/api/providers/:id`
+
+Delete a provider.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `providers:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Provider deleted successfully"
 }
 ```
 
@@ -228,11 +1375,11 @@ Authorization: Bearer <access_token>
 
 ## 🧪 Test Users
 
-Use these pre-seeded test users:
+Use these pre-seeded test users (after running `npm run seed`):
 
 | Email | Password | Role |
 |-------|----------|------|
-| admin@test.com | admin123 | admin |
+| admin@test.com | admin123 | super-admin |
 | user@test.com | user123 | user |
 | john.doe@example.com | password123 | user |
 
@@ -246,8 +1393,9 @@ Use these pre-seeded test users:
    - Copy the `accessToken` from response
    - Set it in Postman environment variable `access_token`
 4. **Get Current User** - Test protected route with access token
-5. **Refresh Token** - Get new access token (requires login cookie)
-6. **Logout** - Clear refresh token cookie
+5. **Test Entity Endpoints** - Test modules, roles, organizations, sponsors, sites, providers
+6. **Refresh Token** - Get new access token (requires login cookie)
+7. **Logout** - Clear refresh token cookie
 
 ---
 
@@ -268,6 +1416,11 @@ Use these pre-seeded test users:
    - Auth endpoints: 5 requests per 15 minutes
    - General API: 100 requests per 15 minutes
    - If you hit the limit, wait 15 minutes or restart the server
+
+5. **Permissions**: 
+   - Most endpoints require specific permissions
+   - Super-admin users have access to all endpoints
+   - Check the permission requirements for each endpoint
 
 ---
 
@@ -309,4 +1462,80 @@ Use these pre-seeded test users:
 - All passwords are hashed with Argon2
 - Rate limiting is enabled on all endpoints
 - CORS is configured for your frontend domain
+- Role-based access control (RBAC) is enforced on all protected endpoints
+- Permission checks are performed for each protected endpoint
 
+---
+
+## ❌ Error Responses
+
+All endpoints follow a consistent error response format:
+
+**Validation Error (400):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Validation error",
+    "details": [
+      {
+        "code": "invalid_type",
+        "expected": "string",
+        "received": "undefined",
+        "path": ["field_name"],
+        "message": "Required"
+      }
+    ]
+  }
+}
+```
+
+**Unauthorized (401):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Invalid or expired token"
+  }
+}
+```
+
+**Forbidden (403):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Insufficient permissions"
+  }
+}
+```
+
+**Not Found (404):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Resource not found"
+  }
+}
+```
+
+**Conflict (409):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Resource already exists"
+  }
+}
+```
+
+**Internal Server Error (500):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Internal server error"
+  }
+}
+```
