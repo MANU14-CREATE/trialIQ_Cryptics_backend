@@ -12,6 +12,7 @@ export const getAllSponsors = async () => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -28,10 +29,12 @@ export const getAllSponsors = async () => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
       },
+      documents: true,
     },
     orderBy: { created_at: 'desc' },
   });
@@ -47,6 +50,7 @@ export const getSponsorById = async (id) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -63,10 +67,12 @@ export const getSponsorById = async (id) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
       },
+      documents: true,
     },
   });
 
@@ -87,6 +93,7 @@ export const getSponsorByUserId = async (userId) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -103,10 +110,12 @@ export const getSponsorByUserId = async (userId) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
       },
+      documents: true,
     },
   });
 };
@@ -114,7 +123,15 @@ export const getSponsorByUserId = async (userId) => {
 /**
  * Create a new sponsor
  */
-export const createSponsor = async (email, password, phone, createdBy = null) => {
+export const createSponsor = async (
+  name,
+  email,
+  password,
+  phone,
+  address,
+  is_active,
+  createdBy = null
+) => {
   // Check if user with email already exists
   if (email) {
     const existingUser = await prisma.user.findUnique({
@@ -156,6 +173,7 @@ export const createSponsor = async (email, password, phone, createdBy = null) =>
   // Create user with sponsor_admin role
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
@@ -168,12 +186,15 @@ export const createSponsor = async (email, password, phone, createdBy = null) =>
   const sponsor = await prisma.sponsor.create({
     data: {
       user_id: user.id,
+      address,
+      is_active,
       created_by: createdBy,
     },
     include: {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -190,14 +211,56 @@ export const createSponsor = async (email, password, phone, createdBy = null) =>
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
       },
+      documents: true,
     },
   });
 
   return sponsor;
+};
+
+/**
+ * Update sponsor
+ */
+export const updateSponsor = async (id, data) => {
+  await getSponsorById(id);
+
+  return await prisma.sponsor.update({
+    where: { id },
+    data,
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          role: {
+            include: {
+              permissions: {
+                include: {
+                  module: true,
+                },
+              },
+            },
+          },
+        },
+      },
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+        },
+      },
+      documents: true,
+    },
+  });
 };
 
 /**
@@ -211,4 +274,3 @@ export const deleteSponsor = async (id) => {
     where: { id },
   });
 };
-

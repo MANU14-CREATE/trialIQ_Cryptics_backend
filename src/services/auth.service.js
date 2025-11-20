@@ -85,6 +85,10 @@ export const loginUser = async (identifier, password) => {
           },
         },
       },
+      organization: true,
+      sponsor: true,
+      site: true,
+      provider: true,
     },
   });
 

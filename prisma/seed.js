@@ -16,6 +16,8 @@ async function main() {
     { name: 'Sponsors', description: 'Sponsor management module' },
     { name: 'Sites', description: 'Site management module' },
     { name: 'Providers', description: 'Provider management module' },
+    { name: 'Patients', description: 'Patient management module' },
+    { name: 'Trials', description: 'Trial management module' },
   ];
 
   const moduleMap = {};
@@ -37,7 +39,7 @@ async function main() {
   console.log('\n👥 Step 2: Creating roles...');
   const roleData = [
     { name: 'super_admin', description: 'Super Admin - Full system access', entity_type: AppEntityType.none },
-    { name: 'app_manager', description: 'App Manager - Similar to super-admin', entity_type: AppEntityType.none },
+    { name: 'app_manager', description: 'App Manager - Similar to super_admin', entity_type: AppEntityType.none },
     { name: 'user', description: 'Regular User', entity_type: AppEntityType.none },
     { name: 'organization_admin', description: 'Organization Admin - Manages organization-level data', entity_type: AppEntityType.organization },
     { name: 'sponsor_admin', description: 'Sponsor Admin - Manages sponsor-specific data', entity_type: AppEntityType.sponsor },
@@ -104,10 +106,12 @@ async function main() {
     Sponsors: { view: true, create: true, edit: true, delete: true },
     Sites: { view: true, create: true, edit: true, delete: true },
     Providers: { view: true, create: true, edit: true, delete: true },
+    Patients: { view: true, create: true, edit: true, delete: true },
+    Trials: { view: true, create: true, edit: true, delete: true },
   });
   console.log('  ✅ super_admin: Full access to all modules');
 
-  // app_manager: Similar to super-admin (all permissions on all modules)
+  // app_manager: Similar to super_admin (all permissions on all modules)
   await setRolePermissions('app_manager', {
     Users: { view: true, create: true, edit: true, delete: true },
     Roles: { view: true, create: true, edit: true, delete: true },
@@ -116,6 +120,8 @@ async function main() {
     Sponsors: { view: true, create: true, edit: true, delete: true },
     Sites: { view: true, create: true, edit: true, delete: true },
     Providers: { view: true, create: true, edit: true, delete: true },
+    Patients: { view: true, create: true, edit: true, delete: true },
+    Trials: { view: true, create: true, edit: true, delete: true },
   });
   console.log('  ✅ app_manager: Full access to all modules');
 
@@ -128,6 +134,7 @@ async function main() {
     Sponsors: { view: false, create: false, edit: false, delete: false },
     Sites: { view: true, create: true, edit: true, delete: true },
     Providers: { view: true, create: true, edit: true, delete: true },
+    Patients: { view: true, create: true, edit: true, delete: true },
   });
   console.log('  ✅ organization_admin: Roles, Sites, Providers, Organizations (view own)');
 
@@ -140,6 +147,7 @@ async function main() {
     Sponsors: { view: false, create: false, edit: false, delete: false }, // Can view their own
     Sites: { view: true, create: true, edit: true, delete: true },
     Providers: { view: false, create: false, edit: false, delete: false },
+    Patients: { view: true, create: false, edit: false, delete: false },
   });
   console.log('  ✅ sponsor_admin: Sites, Sponsors (view own)');
 
@@ -152,6 +160,7 @@ async function main() {
     Sponsors: { view: false, create: false, edit: false, delete: false },
     Sites: { view: false, create: false, edit: false, delete: false }, // Can view their own
     Providers: { view: true, create: true, edit: true, delete: true },
+    Patients: { view: true, create: true, edit: true, delete: true },
   });
   console.log('  ✅ site_manager: Users (site-level), Providers, Sites (view own)');
 
@@ -164,6 +173,7 @@ async function main() {
     Sponsors: { view: false, create: false, edit: false, delete: false },
     Sites: { view: false, create: false, edit: false, delete: false },
     Providers: { view: false, create: false, edit: false, delete: false }, // Can only view their own
+    Patients: { view: true, create: false, edit: false, delete: false },
   });
   console.log('  ✅ provider: Providers (view own only)');
 
@@ -176,19 +186,20 @@ async function main() {
     Sponsors: { view: false, create: false, edit: false, delete: false },
     Sites: { view: false, create: false, edit: false, delete: false },
     Providers: { view: false, create: false, edit: false, delete: false },
+    Patients: { view: false, create: false, edit: false, delete: false },
   });
   console.log('  ✅ user: No module permissions');
 
   // Step 4: Create users -- every user has email, phone, and a proper role
   console.log('\n👤 Step 4: Seeding test users...');
   const usersToSeed = [
-    { email: 'admin@test.com', password: 'admin123', phone: '+1234567890', role: roleMap['super_admin'], created_by: null },
-    { email: 'manager@test.com', password: 'manager123', phone: '+1234567892', role: roleMap['app_manager'] },
-    { email: 'user@test.com', password: 'user123', phone: '+1234567891', role: roleMap['user'] },
-    { email: 'org@test.com', password: 'org123', phone: '+1234567893', role: roleMap['organization_admin'] },
-    { email: 'sponsor@test.com', password: 'sponsor123', phone: '+1234567894', role: roleMap['sponsor_admin'] },
-    { email: 'site@test.com', password: 'site123', phone: '+1234567895', role: roleMap['site_manager'] },
-    { email: 'provider@test.com', password: 'provider123', phone: '+1234567896', role: roleMap['provider'] }
+    { name: 'Admin User', email: 'admin@test.com', password: 'admin123', phone: '+1234567890', role: roleMap['super_admin'], created_by: null },
+    { name: 'App Manager', email: 'manager@test.com', password: 'manager123', phone: '+1234567892', role: roleMap['app_manager'] },
+    { name: 'Regular User', email: 'user@test.com', password: 'user123', phone: '+1234567891', role: roleMap['user'] },
+    { name: 'Org Admin', email: 'org@test.com', password: 'org123', phone: '+1234567893', role: roleMap['organization_admin'] },
+    { name: 'Sponsor Admin', email: 'sponsor@test.com', password: 'sponsor123', phone: '+1234567894', role: roleMap['sponsor_admin'] },
+    { name: 'Site Manager', email: 'site@test.com', password: 'site123', phone: '+1234567895', role: roleMap['site_manager'] },
+    { name: 'Provider User', email: 'provider@test.com', password: 'provider123', phone: '+1234567896', role: roleMap['provider'] }
   ];
   const createdUsers = {};
   for (const userSeed of usersToSeed) {
@@ -197,6 +208,7 @@ async function main() {
       const hashedPassword = await argon2.hash(userSeed.password);
       user = await prisma.user.create({
         data: {
+          name: userSeed.name,
           email: userSeed.email,
           password: hashedPassword,
           phone: userSeed.phone,
@@ -220,26 +232,174 @@ async function main() {
 
   // Organization
   if (!(await prisma.organization.findUnique({ where: { user_id: createdUsers['org@test.com'].id } }))) {
-    await prisma.organization.create({ data: { user_id: createdUsers['org@test.com'].id, created_by: createdUsers['admin@test.com'].id } });
+    await prisma.organization.create({
+      data: {
+        user_id: createdUsers['org@test.com'].id,
+        created_by: createdUsers['admin@test.com'].id,
+        address: '456 Corp Blvd, Big City, USA',
+        description: 'A global pharmaceutical company.',
+        contact_person_name: 'John Smith',
+        contact_person_phone: '555-5678',
+        contact_person_email: 'john.smith@organization.com',
+        is_active: true,
+      },
+    });
     console.log(`  ✅ Created organization for user: org@test.com`);
   } else { console.log('  ⏭️  Organization already exists, skipping...'); }
   // Sponsor
   if (!(await prisma.sponsor.findUnique({ where: { user_id: createdUsers['sponsor@test.com'].id } }))) {
-    await prisma.sponsor.create({ data: { user_id: createdUsers['sponsor@test.com'].id, created_by: createdUsers['admin@test.com'].id } });
+    await prisma.sponsor.create({
+      data: {
+        user_id: createdUsers['sponsor@test.com'].id,
+        created_by: createdUsers['admin@test.com'].id,
+        address: '789 Sponsor Ave, Pharma City, USA',
+        is_active: true,
+      },
+    });
     console.log(`  ✅ Created sponsor for user: sponsor@test.com`);
+
+    const sponsor = await prisma.sponsor.findUnique({ where: { user_id: createdUsers['sponsor@test.com'].id } });
+    await prisma.sponsorDocument.create({
+      data: {
+        sponsor_id: sponsor.id,
+        document_name: 'Sponsor Agreement',
+        document_type: 'PDF',
+        document_tags: 'agreement, legal',
+        document_url: 'uploads/sponsor-documents/sponsor-agreement.pdf',
+      },
+    });
+    console.log(`  ✅ Created document for sponsor: sponsor@test.com`);
+
   } else { console.log('  ⏭️  Sponsor already exists, skipping...'); }
   // Site
   const org = await prisma.organization.findUnique({ where: { user_id: createdUsers['org@test.com'].id } });
   if (!(await prisma.site.findUnique({ where: { user_id: createdUsers['site@test.com'].id } }))) {
-    await prisma.site.create({ data: { user_id: createdUsers['site@test.com'].id, organization_id: org.id, created_by: createdUsers['admin@test.com'].id } });
+    await prisma.site.create({
+      data: {
+        user_id: createdUsers['site@test.com'].id,
+        organization_id: org.id,
+        created_by: createdUsers['admin@test.com'].id,
+        address: '123 Main St, Anytown, USA',
+        contact_person_name: 'Dr. Emily Carter',
+        contact_person_phone: '555-1234',
+        contact_person_email: 'emily.carter@site.com',
+        contact_person_location: 'Building A, Room 201',
+        is_active: true,
+      },
+    });
     console.log(`  ✅ Created site for user: site@test.com`);
   } else { console.log('  ⏭️  Site already exists, skipping...'); }
   // Provider
   const site = await prisma.site.findUnique({ where: { user_id: createdUsers['site@test.com'].id } });
   if (!(await prisma.provider.findUnique({ where: { user_id: createdUsers['provider@test.com'].id } }))) {
-    await prisma.provider.create({ data: { user_id: createdUsers['provider@test.com'].id, site_id: site.id, created_by: createdUsers['admin@test.com'].id } });
+    await prisma.provider.create({ data: { user_id: createdUsers['provider@test.com'].id, site_id: site.id, speciality: 'Cardiology', is_active: true, created_by: createdUsers['admin@test.com'].id } });
     console.log(`  ✅ Created provider for user: provider@test.com`);
   } else { console.log('  ⏭️  Provider already exists, skipping...'); }
+
+  // Step 6: Create dummy patients
+  console.log('\n🤕 Step 6: Seeding dummy patients...');
+  const siteForPatients = await prisma.site.findUnique({ where: { user_id: createdUsers['site@test.com'].id } });
+  if (siteForPatients) {
+    const patientsToSeed = [
+      {
+        patient_id: 'PAT001',
+        first_name: 'John',
+        last_name: 'Doe',
+        dob: new Date('1990-01-15T00:00:00.000Z'),
+        gender: 'Male',
+        site_id: siteForPatients.id,
+        enrollment_date: new Date(),
+        status: 'Active',
+        created_by: createdUsers['site@test.com'].id,
+      },
+      {
+        patient_id: 'PAT002',
+        first_name: 'Jane',
+        last_name: 'Smith',
+        dob: new Date('1985-05-20T00:00:00.000Z'),
+        gender: 'Female',
+        site_id: siteForPatients.id,
+        enrollment_date: new Date(),
+        status: 'Active',
+        created_by: createdUsers['org@test.com'].id,
+      },
+    ];
+
+    for (const patientData of patientsToSeed) {
+      let patient = await prisma.patient.findUnique({ where: { patient_id: patientData.patient_id } });
+      if (!patient) {
+        patient = await prisma.patient.create({ data: patientData });
+        console.log(`  ✅ Created patient: ${patient.first_name} ${patient.last_name}`);
+      } else {
+        console.log(`  ⏭️  Patient ${patientData.patient_id} already exists, skipping...`);
+      }
+    }
+  } else {
+    console.log('  ⚠️ Could not find site for `site@test.com`, skipping patient creation.');
+  }
+
+  // Step 7: Create dummy trials
+  console.log('\n🔬 Step 7: Seeding dummy trials...');
+  const sponsorForTrials = await prisma.sponsor.findUnique({ where: { user_id: createdUsers['sponsor@test.com'].id } });
+  const siteForTrials = await prisma.site.findUnique({ where: { user_id: createdUsers['site@test.com'].id } });
+
+  if (sponsorForTrials && siteForTrials) {
+    const trialsToSeed = [
+      {
+        name: 'Trial 1',
+        description: 'This is the first trial',
+        start_date: new Date(),
+        end_date: new Date(),
+        status: 'Active',
+        created_by: createdUsers['admin@test.com'].id,
+      },
+      {
+        name: 'Trial 2',
+        description: 'This is the second trial',
+        start_date: new Date(),
+        end_date: new Date(),
+        status: 'Active',
+        created_by: createdUsers['admin@test.com'].id,
+      },
+    ];
+
+    for (const trialData of trialsToSeed) {
+      let trial = await prisma.trial.findFirst({ where: { name: trialData.name } });
+      if (!trial) {
+        trial = await prisma.trial.create({ data: trialData });
+        console.log(`  ✅ Created trial: ${trial.name}`);
+
+        // Assign sponsor to trial
+        await prisma.trialSponsor.create({
+          data: {
+            trial_id: trial.id,
+            sponsor_id: sponsorForTrials.id,
+            can_edit: true,
+          },
+        });
+        console.log(`  ✅ Assigned sponsor ${sponsorForTrials.id} to trial ${trial.id}`);
+
+        // Assign site to trial
+        await prisma.trial.update({
+          where: { id: trial.id },
+          data: {
+            sites: {
+              connect: {
+                id: siteForTrials.id,
+              },
+            },
+          },
+        });
+        console.log(`  ✅ Assigned site ${siteForTrials.id} to trial ${trial.id}`);
+
+      } else {
+        console.log(`  ⏭️  Trial ${trialData.name} already exists, skipping...`);
+      }
+    }
+  } else {
+    console.log('  ⚠️ Could not find sponsor or site, skipping trial creation.');
+  }
+
 
   // Summary
   console.log('\n✨ Seeding completed!');

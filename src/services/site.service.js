@@ -36,6 +36,7 @@ export const getAllSites = async (organizationId = null, currentUserId = null, c
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -53,6 +54,7 @@ export const getAllSites = async (organizationId = null, currentUserId = null, c
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -72,6 +74,7 @@ export const getSiteById = async (id) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -89,6 +92,7 @@ export const getSiteById = async (id) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -113,6 +117,7 @@ export const getSiteByUserId = async (userId) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -130,6 +135,7 @@ export const getSiteByUserId = async (userId) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -141,7 +147,21 @@ export const getSiteByUserId = async (userId) => {
 /**
  * Create a new site
  */
-export const createSite = async (email, password, phone, organizationId = null, createdBy = null) => {
+export const createSite = async (data, createdBy = null) => {
+  const {
+    name,
+    email,
+    password,
+    phone,
+    organization_id,
+    address,
+    contact_person_name,
+    contact_person_phone,
+    contact_person_email,
+    contact_person_location,
+    is_active,
+  } = data;
+
   // Check if user with email already exists
   if (email) {
     const existingUser = await prisma.user.findUnique({
@@ -165,9 +185,9 @@ export const createSite = async (email, password, phone, organizationId = null, 
   }
 
   // If organizationId is provided, verify it exists
-  if (organizationId) {
+  if (organization_id) {
     const organization = await prisma.organization.findUnique({
-      where: { id: organizationId },
+      where: { id: organization_id },
     });
 
     if (!organization) {
@@ -194,6 +214,7 @@ export const createSite = async (email, password, phone, organizationId = null, 
   // Create user with site_manager role
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
@@ -206,13 +227,20 @@ export const createSite = async (email, password, phone, organizationId = null, 
   const site = await prisma.site.create({
     data: {
       user_id: user.id,
-      organization_id: organizationId,
+      organization_id: organization_id,
       created_by: createdBy,
+      address,
+      contact_person_name,
+      contact_person_phone,
+      contact_person_email,
+      contact_person_location,
+      is_active,
     },
     include: {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -230,6 +258,7 @@ export const createSite = async (email, password, phone, organizationId = null, 
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -259,7 +288,7 @@ export const updateSite = async (id, data) => {
   }
 
   // Update user details if provided
-  if (data.email || data.phone) {
+  if (data.name || data.email || data.phone) {
     const userUpdateData = {};
     if (data.email) {
       // Check if email is already taken by another user
@@ -283,6 +312,9 @@ export const updateSite = async (id, data) => {
       }
       userUpdateData.phone = data.phone;
     }
+    if (data.name) {
+      userUpdateData.name = data.name;
+    }
     
     await prisma.user.update({
       where: { id: site.user_id },
@@ -291,7 +323,7 @@ export const updateSite = async (id, data) => {
   }
 
   // Update site (remove email and phone from data as they're handled above)
-  const { email, phone, ...siteData } = data;
+  const { name, email, phone, ...siteData } = data;
   const updatedSite = await prisma.site.update({
     where: { id },
     data: {
@@ -302,6 +334,7 @@ export const updateSite = async (id, data) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -319,6 +352,7 @@ export const updateSite = async (id, data) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -340,4 +374,3 @@ export const deleteSite = async (id) => {
     where: { id },
   });
 };
-

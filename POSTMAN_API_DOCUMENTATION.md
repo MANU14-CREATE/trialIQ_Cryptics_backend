@@ -155,7 +155,7 @@ Content-Type: application/json
       "role_id": "uuid",
       "role": {
         "id": "uuid",
-        "name": "super-admin",
+        "name": "super_admin",
         "permissions": [...]
       },
       "created_at": "2024-01-01T00:00:00.000Z",
@@ -744,7 +744,7 @@ Authorization: Bearer <access_token>
     "roles": [
       {
         "id": "uuid",
-        "name": "super-admin",
+        "name": "super_admin",
         "description": "Super administrator role",
         "entity_type": "none",
         "entity_id": null,
@@ -986,7 +986,13 @@ Authorization: Bearer <access_token>
       {
         "id": "uuid",
         "user_id": "uuid",
-        "user": {...},
+        "address": "123 Corp St",
+        "description": "An organization",
+        "contact_person_name": "John Doe",
+        "contact_person_phone": "555-1234",
+        "contact_person_email": "john.doe@org.com",
+        "is_active": true,
+        "user": {},
         "created_by": "uuid",
         "created_at": "2024-01-01T00:00:00.000Z",
         "updated_at": "2024-01-01T00:00:00.000Z"
@@ -1016,7 +1022,21 @@ Authorization: Bearer <access_token>
 {
   "success": true,
   "data": {
-    "organization": {...}
+    "organization": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "address": "123 Corp St",
+        "description": "An organization",
+        "contact_person_name": "John Doe",
+        "contact_person_phone": "555-1234",
+        "contact_person_email": "john.doe@org.com",
+        "is_active": true,
+        "user": {},
+        "documents": [],
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+    }
   }
 }
 ```
@@ -1040,13 +1060,20 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "name": "New Org",
   "email": "org@example.com",
   "password": "password123",
-  "phone": "+1234567890"
+  "phone": "+1234567890",
+  "address": "123 Corp St",
+  "description": "An organization",
+  "contact_person_name": "John Doe",
+  "contact_person_phone": "555-1234",
+  "contact_person_email": "john.doe@org.com",
+  "is_active": true
 }
 ```
 
-**Note:** `phone` is optional. The system will create a user with `organization_admin` role automatically.
+**Note:** `name`, `email`, and `password` are required. All other fields are optional.
 
 **Success Response (201):**
 ```json
@@ -1059,15 +1086,57 @@ Content-Type: application/json
       "user_id": "uuid",
       "user": {
         "id": "uuid",
+        "name": "New Org",
         "email": "org@example.com",
         "phone": "+1234567890",
         "role": {
-          "name": "organization_admin",
-          ...
+          "name": "organization_admin"
         }
-      },
-      ...
+      }
     }
+  }
+}
+```
+
+---
+
+### Update Organization
+
+#### PUT `/api/organizations/:id`
+
+Update an organization's details.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `organizations:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "name": "Updated Org Name",
+  "phone": "+1112223333",
+  "address": "456 Updated Street",
+  "description": "An updated organization description",
+  "contact_person_name": "Jane Doe",
+  "contact_person_phone": "555-5678",
+  "contact_person_email": "jane.doe@org.com",
+  "is_active": false
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Organization updated successfully",
+  "data": {
+    "organization": {}
   }
 }
 ```
@@ -1097,6 +1166,140 @@ Authorization: Bearer <access_token>
 
 ---
 
+### Organization Documents
+
+---
+
+**Body (Multipart/Form-Data):**
+- `documents`: The file(s) to upload (PDF, DOC, DOCX, JPG, PNG, max 50MB).
+- `document_names`: (array of strings, required) The names of the documents. Must be in the same order as the files.
+- `document_tags`: (array of strings, optional) Comma-separated tags for each document. Must be in the same order as the files.
+
+**Note:** The `documents`, `document_names`, and `document_tags` arrays must have the same length. A `document_name` is required for every entry you want to create, even if no file is uploaded for that entry. If no file is provided for a given entry, a document record will be created with just the name and tags.
+
+
+**Success Response (201):**
+```json
+{
+  "id": "uuid",
+  "organization_id": "uuid",
+  "document_name": "My Document",
+  "document_type": "PDF",
+  "document_tags": "report, quarterly",
+  "document_url": "uploads/document-167... .pdf",
+  "created_at": "2024-01-01T00:00:00.000Z",
+  "updated_at": "2024-01-01T00:00:00.000Z"
+}
+```
+
+---
+
+#### GET `/api/organizations/:organizationId/documents`
+
+Get all documents for an organization.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:view` or `super_admin`
+
+**Success Response (200):**
+```json
+[
+  {
+    "id": "uuid",
+    "organization_id": "uuid",
+    "document_name": "My Document",
+    "document_type": "PDF",
+    "document_tags": "report, quarterly",
+    "document_url": "uploads/document-167... .pdf",
+    "created_at": "2024-01-01T00:00:00.000Z",
+    "updated_at": "2024-01-01T00:00:00.000Z"
+  }
+]
+```
+
+---
+
+#### GET `/api/organizations/:organizationId/documents/:id`
+
+Get a specific document by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "id": "uuid",
+  "organization_id": "uuid",
+  "document_name": "My Document",
+  "document_type": "PDF",
+  "document_tags": "report, quarterly",
+  "document_url": "uploads/document-167... .pdf",
+  "created_at": "2024-01-01T00:00:00.000Z",
+  "updated_at": "2024-01-01T00:00:00.000Z"
+}
+```
+
+---
+
+#### PUT `/api/organizations/:organizationId/documents/:id`
+
+Update a document's details.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `organizations:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "document_name": "Updated Document Name",
+  "document_tags": "new, tags"
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "id": "uuid",
+  "organization_id": "uuid",
+  "document_name": "Updated Document Name",
+  "document_tags": "new, tags"
+}
+```
+
+---
+
+#### DELETE `/api/organizations/:organizationId/documents/:id`
+
+Delete a document. This also deletes the file from the server.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `organizations:delete` or `super_admin`
+
+**Success Response (204):** No content.
+
+
+---
+
 ## 💼 Sponsor Endpoints (Protected)
 
 ### Get All Sponsors
@@ -1121,7 +1324,10 @@ Authorization: Bearer <access_token>
       {
         "id": "uuid",
         "user_id": "uuid",
-        "user": {...},
+        "address": "123 Sponsor St",
+        "is_active": true,
+        "user": {},
+        "documents": [],
         "created_by": "uuid",
         "created_at": "2024-01-01T00:00:00.000Z",
         "updated_at": "2024-01-01T00:00:00.000Z"
@@ -1151,7 +1357,17 @@ Authorization: Bearer <access_token>
 {
   "success": true,
   "data": {
-    "sponsor": {...}
+    "sponsor": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "address": "123 Sponsor St",
+      "is_active": true,
+      "user": {},
+      "documents": [],
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
   }
 }
 ```
@@ -1177,11 +1393,13 @@ Content-Type: application/json
 {
   "email": "sponsor@example.com",
   "password": "password123",
-  "phone": "+1234567890"
+  "phone": "+1234567890",
+  "address": "123 Sponsor St",
+  "is_active": true
 }
 ```
 
-**Note:** `phone` is optional. The system will create a user with `sponsor_admin` role automatically.
+**Note:** `phone`, `address`, and `is_active` are optional. The system will create a user with `sponsor_admin` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1209,6 +1427,43 @@ Content-Type: application/json
 
 ---
 
+### Update Sponsor
+
+#### PATCH `/api/sponsors/:id`
+
+Update a sponsor's details.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `sponsors:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "address": "456 Updated Street",
+  "is_active": false
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Sponsor updated successfully",
+  "data": {
+    "sponsor": {}
+  }
+}
+```
+
+---
+
 ### Delete Sponsor
 
 #### DELETE `/api/sponsors/:id`
@@ -1229,6 +1484,150 @@ Authorization: Bearer <access_token>
   "message": "Sponsor deleted successfully"
 }
 ```
+
+---
+
+### Sponsor Documents
+
+---
+
+#### POST `/api/sponsors/:sponsorId/documents`
+
+Upload a document for a sponsor.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Body (Multipart/Form-Data):**
+- `documents`: The file(s) to upload (PDF, DOC, DOCX, JPG, PNG, max 50MB).
+- `document_names`: (array of strings, required) The names of the documents. Must be in the same order as the files.
+- `document_tags`: (array of strings, optional) Comma-separated tags for each document. Must be in the same order as the files.
+
+**Note:** The `documents`, `document_names`, and `document_tags` arrays must have the same length. A `document_name` is required for every entry you want to create, even if no file is uploaded for that entry. If no file is provided for a given entry, a document record will be created with just the name and tags.
+
+**Permission:** `sponsors:edit` or `super_admin`
+
+**Success Response (201):**
+```json
+{
+  "id": "uuid",
+  "sponsor_id": "uuid",
+  "document_name": "My Document",
+  "document_type": "PDF",
+  "document_tags": "report, quarterly",
+  "document_url": "uploads/document-167... .pdf",
+  "created_at": "2024-01-01T00:00:00.000Z",
+  "updated_at": "2024-01-01T00:00:00.000Z"
+}
+```
+
+---
+
+#### GET `/api/sponsors/:sponsorId/documents`
+
+Get all documents for a sponsor.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:view` or `super_admin`
+
+**Success Response (200):**
+```json
+[
+  {
+    "id": "uuid",
+    "sponsor_id": "uuid",
+    "document_name": "My Document",
+    "document_type": "PDF",
+    "document_tags": "report, quarterly",
+    "document_url": "uploads/document-167... .pdf",
+    "created_at": "2024-01-01T00:00:00.000Z",
+    "updated_at": "2024-01-01T00:00:00.000Z"
+  }
+]
+```
+
+---
+
+#### GET `/api/sponsors/:sponsorId/documents/:id`
+
+Get a specific document by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "id": "uuid",
+  "sponsor_id": "uuid",
+  "document_name": "My Document",
+  "document_type": "PDF",
+  "document_tags": "report, quarterly",
+  "document_url": "uploads/document-167... .pdf",
+  "created_at": "2024-01-01T00:00:00.000Z",
+  "updated_at": "2024-01-01T00:00:00.000Z"
+}
+```
+
+---
+
+#### PUT `/api/sponsors/:sponsorId/documents/:id`
+
+Update a document's details.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `sponsors:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "document_name": "Updated Document Name",
+  "document_tags": "new, tags"
+}
+```
+
+**Note:** All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "id": "uuid",
+  "sponsor_id": "uuid",
+  "document_name": "Updated Document Name",
+  "document_tags": "new, tags"
+}
+```
+
+---
+
+#### DELETE `/api/sponsors/:sponsorId/documents/:id`
+
+Delete a document. This also deletes the file from the server.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `sponsors:delete` or `super_admin`
+
+**Success Response (204):** No content.
+
 
 ---
 
@@ -1318,11 +1717,17 @@ Content-Type: application/json
   "email": "site@example.com",
   "password": "password123",
   "phone": "+1234567890",
-  "organization_id": "uuid"
+  "organization_id": "uuid",
+  "address": "123 Clinical Trial Lane",
+  "contact_person_name": "Dr. Smith",
+  "contact_person_phone": "+0987654321",
+  "contact_person_email": "dr.smith@example.com",
+  "contact_person_location": "Building C, Suite 100",
+  "is_active": true
 }
 ```
 
-**Note:** `phone` and `organization_id` are optional. The system will create a user with `site_manager` role automatically.
+**Note:** `phone`, `organization_id`, and all contact/address fields are optional. The system will create a user with `site_manager` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1356,11 +1761,17 @@ Content-Type: application/json
 {
   "email": "newemail@example.com",
   "phone": "+1234567890",
-  "organization_id": "uuid"
+  "organization_id": "uuid",
+  "address": "456 Research Parkway",
+  "contact_person_name": "Dr. Jones",
+  "contact_person_phone": "+1122334455",
+  "contact_person_email": "dr.jones@example.com",
+  "contact_person_location": "Main Campus, West Wing",
+  "is_active": false
 }
 ```
 
-**Note:** All fields are optional. You can update the user's email/phone along with the site's organization.
+**Note:** All fields are optional. You can update the user's email/phone along with the site's organization and contact details.
 
 **Success Response (200):**
 ```json
@@ -1493,11 +1904,13 @@ Content-Type: application/json
   "email": "provider@example.com",
   "password": "password123",
   "phone": "+1234567890",
-  "site_id": "uuid"
+  "site_id": "uuid",
+  "speciality": "Cardiology",
+  "is_active": true
 }
 ```
 
-**Note:** `phone` and `site_id` are optional. The system will create a user with `provider` role automatically.
+**Note:** `phone`, `site_id`, `speciality`, and `is_active` are optional. The system will create a user with `provider` role automatically.
 
 **Success Response (201):**
 ```json
@@ -1531,11 +1944,13 @@ Content-Type: application/json
 {
   "email": "newemail@example.com",
   "phone": "+1234567890",
-  "site_id": "uuid"
+  "site_id": "uuid",
+  "speciality": "Neurology",
+  "is_active": false
 }
 ```
 
-**Note:** All fields are optional. You can update the user's email/phone along with the provider's site.
+**Note:** All fields are optional. You can update the user's email/phone along with the provider's site, speciality and status.
 
 **Success Response (200):**
 ```json
@@ -1582,15 +1997,609 @@ Authorization: Bearer <access_token>
 
 ---
 
+## 🤕 Patient Endpoints (Protected)
+
+### Business Rules
+
+The Patients Module enforces the following business rules:
+
+1.  **Patient Access**:
+    -   `super_admin` and `app_manager` can access all patients.
+    -   Users can only access patients they created.
+    -   Users can access patients belonging to sites that are part of their entity relations (e.g., an organization can access patients from its sites).
+2.  **Site ID Assignment**:
+    -   When creating or updating a patient, users can only assign a `site_id` that belongs to their entity relations.
+    -   `super_admin` and `app_manager` can assign any `site_id`.
+
+---
+
+### Get All Patients
+
+#### GET `/api/patients`
+
+Get all patients based on user's access level.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `patients:view`
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "patients": [
+      {
+        "id": "uuid",
+        "patient_id": "PID12345",
+        "first_name": "John",
+        "last_name": "Doe",
+        "dob": "1990-01-01T00:00:00.000Z",
+        "gender": "Male",
+        "site_id": "uuid",
+        "enrollment_date": "2024-01-01T00:00:00.000Z",
+        "status": "Active",
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Patient by ID
+
+#### GET `/api/patients/:id`
+
+Get a specific patient by ID.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `patients:view`
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "patient": {
+      "id": "uuid",
+      "patient_id": "PID12345",
+      "first_name": "John",
+      "last_name": "Doe",
+      "dob": "1990-01-01T00:00:00.000Z",
+      "gender": "Male",
+      "site_id": "uuid",
+      "enrollment_date": "2024-01-01T00:00:00.000Z",
+      "status": "Active",
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Patient not found or you do not have permission to access this patient"
+  }
+}
+```
+
+---
+
+### Create Patient
+
+#### POST `/api/patients`
+
+Create a new patient.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `patients:create`
+
+**Body (JSON):**
+
+```json
+{
+  "patient_id": "PID12345",
+  "first_name": "John",
+  "last_name": "Doe",
+  "dob": "1990-01-01",
+  "gender": "Male",
+  "site_id": "uuid",
+  "enrollment_date": "2024-01-01",
+  "status": "Active"
+}
+```
+
+**Note:**
+
+-   `patient_id`, `first_name`, `last_name` are required.
+-   `gender` can be `Male`, `Female`, or `Other`.
+-   `status` can be `Active`, `Inactive`, or `Completed`.
+-   `site_id` is optional, but if provided, it must be a site the user has access to.
+
+**Success Response (201):**
+
+```json
+{
+  "success": true,
+  "message": "Patient created successfully",
+  "data": {
+    "patient": {
+      "id": "uuid",
+      "patient_id": "PID12345",
+      "first_name": "John",
+      "last_name": "Doe",
+      "dob": "1990-01-01T00:00:00.000Z",
+      "gender": "Male",
+      "site_id": "uuid",
+      "enrollment_date": "2024-01-01T00:00:00.000Z",
+      "status": "Active",
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### Update Patient
+
+#### PUT `/api/patients/:id`
+
+Update a patient's information.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `patients:edit`
+
+**Body (JSON):**
+
+```json
+{
+  "first_name": "Johnathan",
+  "status": "Inactive",
+  "site_id": "new_site_uuid"
+}
+```
+
+**Note:**
+
+-   All fields are optional.
+-   If `site_id` is provided, it must be a site the user has access to.
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Patient updated successfully",
+  "data": {
+    "patient": {
+      "id": "uuid",
+      "first_name": "Johnathan",
+      "status": "Inactive",
+      "site_id": "new_site_uuid",
+      ...
+    }
+  }
+}
+```
+
+---
+
+### Delete Patient
+
+#### DELETE `/api/patients/:id`
+
+Delete a patient.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `patients:delete`
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Patient deleted successfully"
+}
+```
+
+---
+
+## 🔬 Trial Endpoints (Protected)
+
+### Get All Trials
+
+#### GET `/api/trials`
+
+Get all trials in the system.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `trials:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "trials": [
+      {
+        "id": "uuid",
+        "name": "Trial 1",
+        "description": "This is the first trial",
+        "start_date": "2024-01-01T00:00:00.000Z",
+        "end_date": "2024-01-01T00:00:00.000Z",
+        "status": "Active",
+        "created_by": "uuid",
+        "created_at": "2024-01-01T00:00:00.000Z",
+        "updated_at": "2024-01-01T00:00:00.000Z",
+        "sponsors": [
+            {
+                "trial_id": "uuid",
+                "sponsor_id": "uuid",
+                "can_edit": true,
+                "sponsor": {
+                    "id": "uuid",
+                    "user_id": "uuid",
+                    "user": {
+                        "id": "uuid",
+                        "name": "Sponsor Admin",
+                        "email": "sponsor@test.com"
+                    }
+                }
+            }
+        ],
+        "sites": [
+            {
+                "id": "uuid",
+                "user_id": "uuid",
+                "name": "Site 1",
+                "user": {
+                    "id": "uuid",
+                    "name": "Site Manager",
+                    "email": "site@test.com"
+                }
+            }
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
+### Get Trial by ID
+
+#### GET `/api/trials/:id`
+
+Get a specific trial by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `trials:view` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "trial": {
+      "id": "uuid",
+      "name": "Trial 1",
+      "description": "This is the first trial",
+      "start_date": "2024-01-01T00:00:00.000Z",
+      "end_date": "2024-01-01T00:00:00.000Z",
+      "status": "Active",
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z",
+      "sponsors": [],
+      "sites": []
+    }
+  }
+}
+```
+
+**Error Response (404):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Trial not found"
+  }
+}
+```
+
+---
+
+### Create Trial
+
+#### POST `/api/trials`
+
+Create a new trial.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `trials:create` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "name": "New Trial",
+  "description": "This is a new trial",
+  "start_date": "2024-01-01",
+  "end_date": "2025-01-01",
+  "status": "Active"
+}
+```
+
+**Note:**
+- `name` is required.
+- `status` can be `Active`, `Completed`, or `Paused`.
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Trial created successfully",
+  "data": {
+    "trial": {
+      "id": "uuid",
+      "name": "New Trial",
+      "description": "This is a new trial",
+      "start_date": "2024-01-01T00:00:00.000Z",
+      "end_date": "2025-01-01T00:00:00.000Z",
+      "status": "Active",
+      "created_by": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+---
+
+### Update Trial
+
+#### PUT `/api/trials/:id`
+
+Update a trial's information.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `trials:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "name": "Updated Trial Name",
+  "status": "Completed"
+}
+```
+
+**Note:**
+- All fields are optional.
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Trial updated successfully",
+  "data": {
+    "trial": {
+      "id": "uuid",
+      "name": "Updated Trial Name",
+      "status": "Completed",
+      ...
+    }
+  }
+}
+```
+
+---
+
+### Delete Trial
+
+#### DELETE `/api/trials/:id`
+
+Delete a trial.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Permission:** `trials:delete` or `super_admin`
+
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "message": "Trial deleted successfully"
+}
+```
+
+---
+
+### Assign Sponsor to Trial
+
+#### POST `/api/trials/:id/sponsors`
+
+Assign a sponsor to a trial.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `trials:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "sponsor_id": "uuid",
+  "can_edit": true
+}
+```
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Sponsor assigned to trial successfully",
+  "data": {
+    "trialSponsor": {
+        "trial_id": "uuid",
+        "sponsor_id": "uuid",
+        "can_edit": true
+    }
+  }
+}
+```
+
+---
+
+### Assign Site to Trial
+
+#### POST `/api/trials/:id/sites`
+
+Assign a site to a trial.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**Permission:** `trials:edit` or `super_admin`
+
+**Body (JSON):**
+```json
+{
+  "site_id": "uuid"
+}
+```
+
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "message": "Site assigned to trial successfully",
+  "data": {
+    "trial": {
+      ...
+    }
+  }
+}
+```
+
+---
+
 ## 🧪 Test Users
 
 Use these pre-seeded test users (after running `npm run seed`):
 
 | Email | Password | Role |
-|-------|----------|------|
-| admin@test.com | admin123 | super-admin |
+|--------------------------|-----------|--------------------|
+| admin@test.com | admin123 | super_admin |
+| organization@test.com | org123 | organization_admin |
+| sponsor@test.com | sponsor123 | sponsor_admin |
+| site@test.com | site123 | site_manager |
+| provider@test.com | provider123 | provider |
 | user@test.com | user123 | user |
 | john.doe@example.com | password123 | user |
+
+---
+
+## ⚙️ Database Management (For Developers)
+
+For developers running the project locally, here are some useful Prisma commands for managing the database. These are typically run from the project's root directory.
+
+### Available Scripts
+
+- `npm run prisma:generate` - Generate Prisma Client
+- `npm run prisma:migrate` - Run database migrations for development
+- `npm run prisma:deploy` - Run database migrations in production
+- `npm run prisma:push` - Push schema to database (dev only, no migrations)
+- `npm run prisma:studio` - Open Prisma Studio (DB GUI)
+- `npm run prisma:reset` - Reset database, re-run migrations and seed
+- `npm run prisma:format` - Format the `schema.prisma` file
+- `npm run seed` - Seed database with test users
+
+### Resetting the Database
+
+To completely reset your local database, drop all tables, and re-run all migrations and the seed script:
+
+```bash
+npm run prisma:reset
+```
+
+This is extremely useful during development when you need a clean slate.
+
+### Consolidating Migrations
+
+If your `prisma/migrations` folder becomes cluttered, you can consolidate all existing migrations into a single file. **Warning:** This is a destructive operation and should only be done in a development environment.
+
+1.  **Delete the `prisma/migrations` folder.**
+2.  **Reset the database** to ensure it's empty: `npm run prisma:reset`
+3.  **Create a new initial migration**: `npm run prisma:migrate -- --name init`
 
 ---
 
@@ -1628,7 +2637,7 @@ Use these pre-seeded test users (after running `npm run seed`):
 
 5. **Permissions**: 
    - Most endpoints require specific permissions
-   - Super-admin users have access to all endpoints
+   - super_admin users have access to all endpoints
    - Check the permission requirements for each endpoint
 
 ---

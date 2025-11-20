@@ -3,14 +3,33 @@ import {
   getAllOrganizations,
   getOrganizationById,
   createOrganization,
+  updateOrganization,
   deleteOrganization,
 } from '../services/organization.service.js';
 
 // Validation schemas
 const createOrganizationSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  contact_person_name: z.string().optional().nullable(),
+  contact_person_phone: z.string().optional().nullable(),
+  contact_person_email: z.string().email().optional().nullable(),
+  is_active: z.boolean().optional(),
+});
+
+const updateOrganizationSchema = z.object({
+  name: z.string().min(1, 'Name is required').optional(),
+  phone: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  contact_person_name: z.string().optional().nullable(),
+  contact_person_phone: z.string().optional().nullable(),
+  contact_person_email: z.string().email().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 /**
@@ -66,16 +85,54 @@ export const create = async (req, res, next) => {
     const validatedData = createOrganizationSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
-    const organization = await createOrganization(
-      validatedData.email,
-      validatedData.password,
-      validatedData.phone || null,
-      createdBy
-    );
+    const organization = await createOrganization(validatedData, createdBy);
 
     res.status(201).json({
       success: true,
       message: 'Organization created successfully',
+      data: {
+        organization,
+      },
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+    if (
+      error.message === 'User with this email already exists' ||
+      error.message === 'User with this phone already exists' ||
+      error.message === 'Organization admin role not found'
+    ) {
+      return res.status(409).json({
+        success: false,
+        error: {
+          message: error.message,
+        },
+      });
+    }
+    next(error);
+  }
+};
+
+/**
+ * Update a organization
+ */
+export const update = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const validatedData = updateOrganizationSchema.parse(req.body);
+
+    const organization = await updateOrganization(id, validatedData);
+
+    res.status(201).json({
+      success: true,
+      message: 'Organization updated successfully',
       data: {
         organization,
       },

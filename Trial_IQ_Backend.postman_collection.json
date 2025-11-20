@@ -951,7 +951,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"org@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
+							"raw": "{\n  \"name\": \"New Org Name\",\n  \"email\": \"org@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"address\": \"123 Org Street\",\n  \"description\": \"A new organization\",\n  \"contact_person_name\": \"John Doe\",\n  \"contact_person_phone\": \"555-1234\",\n  \"contact_person_email\": \"john.doe@org.com\",\n  \"is_active\": true\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/organizations",
@@ -964,6 +964,47 @@
 							]
 						},
 						"description": "Create a new organization. Creates a user with organization_admin role automatically. Permission: organizations:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Organization",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Org Name\",\n  \"phone\": \"+1112223333\",\n  \"address\": \"456 Updated Street\",\n  \"description\": \"An updated organization description\",\n  \"contact_person_name\": \"Jane Doe\",\n  \"contact_person_phone\": \"555-5678\",\n  \"contact_person_email\": \"jane.doe@org.com\",\n  \"is_active\": false\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/organizations/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"organizations",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Organization ID"
+								}
+							]
+						},
+						"description": "Update an organization. All fields are optional. Permission: organizations:edit or super_admin"
 					},
 					"response": []
 				},
@@ -999,6 +1040,219 @@
 						"description": "Delete an organization. Permission: organizations:delete or super_admin"
 					},
 					"response": []
+				},
+				{
+					"name": "Organization Documents",
+					"item": [
+						{
+							"name": "Get All Documents for Organization",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/organizations/:organizationId/documents",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"organizations",
+										":organizationId",
+										"documents"
+									],
+									"variable": [
+										{
+											"key": "organizationId",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Get all documents for a specific organization."
+							},
+							"response": []
+						},
+						{
+							"name": "Get Document by ID",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/organizations/:organizationId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"organizations",
+										":organizationId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "organizationId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Get a specific document by its ID."
+							},
+							"response": []
+						},
+						{
+							"name": "Create Document for Organization",
+							                            "request": {
+							                                "method": "POST",
+							                                "header": [
+							                                    {
+							                                        "key": "Authorization",
+							                                        "value": "Bearer {{access_token}}",
+							                                        "type": "text"
+							                                    }
+							                                ],
+							                                "body": {
+							                                    "mode": "formdata",
+							                                    "formdata": [
+							                                        {
+							                                            "key": "documents",
+							                                            "type": "file",
+							                                            "src": []
+							                                        },
+							                                        {
+							                                            "key": "document_names",
+							                                            "value": "My Important Document",
+							                                            "type": "text"
+							                                        },
+							                                        {
+							                                            "key": "document_tags",
+							                                            "value": "report, quarterly",
+							                                            "type": "text"
+							                                        }
+							                                    ]
+							                                },
+							                                "url": {
+							                                    "raw": "{{base_url}}/api/organizations/:organizationId/documents",
+							                                    "host": [
+							                                        "{{base_url}}"
+							                                    ],
+							                                    "path": [
+							                                        "api",
+							                                        "organizations",
+							                                        ":organizationId",
+							                                        "documents"
+							                                    ],
+							                                    "variable": [
+							                                        {
+							                                            "key": "organizationId",
+							                                            "value": "uuid"
+							                                        }
+							                                    ]
+							                                },
+							                                "description": "Upload a new document for an organization."
+							                            },
+							"response": []
+						},
+						{
+							"name": "Update Document",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"document_name\": \"Updated Document Name\",\n  \"document_tags\": \"new, tags\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/organizations/:organizationId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"organizations",
+										":organizationId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "organizationId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Update a document's details."
+							},
+							"response": []
+						},
+						{
+							"name": "Delete Document",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/organizations/:organizationId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"organizations",
+										":organizationId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "organizationId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Delete a document."
+							},
+							"response": []
+						}
+					]
 				}
 			]
 		},
@@ -1128,6 +1382,219 @@
 						"description": "Delete a sponsor. Permission: sponsors:delete or super_admin"
 					},
 					"response": []
+				},
+				{
+					"name": "Sponsor Documents",
+					"item": [
+						{
+							"name": "Get All Documents for Sponsor",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"sponsors",
+										":sponsorId",
+										"documents"
+									],
+									"variable": [
+										{
+											"key": "sponsorId",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Get all documents for a specific sponsor."
+							},
+							"response": []
+						},
+						{
+							"name": "Get Document by ID",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"sponsors",
+										":sponsorId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "sponsorId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Get a specific document by its ID."
+							},
+							"response": []
+						},
+						{
+							"name": "Create Document for Sponsor",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "documents",
+											"type": "file",
+											"src": []
+										},
+										{
+											"key": "document_names",
+											"value": "My Important Document",
+											"type": "text"
+										},
+										{
+											"key": "document_tags",
+											"value": "report, quarterly",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"sponsors",
+										":sponsorId",
+										"documents"
+									],
+									"variable": [
+										{
+											"key": "sponsorId",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Upload a new document for a sponsor."
+							},
+							"response": []
+						},
+						{
+							"name": "Update Document",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"document_name\": \"Updated Document Name\",\n  \"document_tags\": \"new, tags\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"sponsors",
+										":sponsorId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "sponsorId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Update a document's details."
+							},
+							"response": []
+						},
+						{
+							"name": "Delete Document",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{access_token}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents/:id",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"sponsors",
+										":sponsorId",
+										"documents",
+										":id"
+									],
+									"variable": [
+										{
+											"key": "sponsorId",
+											"value": "uuid"
+										},
+										{
+											"key": "id",
+											"value": "uuid"
+										}
+									]
+								},
+								"description": "Delete a document."
+							},
+							"response": []
+						}
+					]
 				}
 			]
 		},
@@ -1217,7 +1684,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"site@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"site@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\",\n  \"address\": \"123 Clinical Trial Lane\",\n  \"contact_person_name\": \"Dr. Smith\",\n  \"contact_person_phone\": \"+0987654321\",\n  \"contact_person_email\": \"dr.smith@example.com\",\n  \"contact_person_location\": \"Building C, Suite 100\",\n  \"is_active\": true\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sites",
@@ -1250,7 +1717,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"organization_id\": \"uuid\",\n  \"address\": \"456 Research Parkway\",\n  \"contact_person_name\": \"Dr. Jones\",\n  \"contact_person_phone\": \"+1122334455\",\n  \"contact_person_email\": \"dr.jones@example.com\",\n  \"contact_person_location\": \"Main Campus, West Wing\",\n  \"is_active\": false\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sites/:id",
@@ -1395,7 +1862,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"provider@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"provider@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\",\n  \"speciality\": \"Cardiology\",\n  \"is_active\": true\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/providers",
@@ -1428,7 +1895,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\"\n}"
+							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"site_id\": \"uuid\",\n  \"speciality\": \"Neurology\",\n  \"is_active\": false\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/providers/:id",
@@ -1482,6 +1949,430 @@
 							]
 						},
 						"description": "Delete a provider. Permission: providers:delete or super_admin"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Patients",
+			"item": [
+				{
+					"name": "Get All Patients",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/patients",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"patients"
+							]
+						},
+						"description": "Get all patients based on user's access level. Permission: patients:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Patient by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/patients/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"patients",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Patient ID"
+								}
+							]
+						},
+						"description": "Get a specific patient by ID. Permission: patients:view"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Patient",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"patient_id\": \"PID12345\",\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\",\n  \"dob\": \"1990-01-01\",\n  \"gender\": \"Male\",\n  \"site_id\": \"uuid\",\n  \"enrollment_date\": \"2024-01-01\",\n  \"status\": \"Active\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/patients",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"patients"
+							]
+						},
+						"description": "Create a new patient. Permission: patients:create"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Patient",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"first_name\": \"Johnathan\",\n  \"status\": \"Inactive\",\n  \"site_id\": \"new_site_uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/patients/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"patients",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Patient ID"
+								}
+							]
+						},
+						"description": "Update a patient's information. All fields are optional. Permission: patients:edit"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Patient",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/patients/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"patients",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Patient ID"
+								}
+							]
+						},
+						"description": "Delete a patient. Permission: patients:delete"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Trials",
+			"item": [
+				{
+					"name": "Get All Trials",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/trials",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials"
+							]
+						},
+						"description": "Get all trials in the system. Permission: trials:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Trial by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/trials/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Trial ID"
+								}
+							]
+						},
+						"description": "Get a specific trial by ID. Permission: trials:view or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Trial",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"New Trial\",\n  \"description\": \"This is a new trial\",\n  \"start_date\": \"2024-01-01T00:00:00.000Z\",\n  \"end_date\": \"2025-01-01T00:00:00.000Z\",\n  \"status\": \"Active\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/trials",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials"
+							]
+						},
+						"description": "Create a new trial. Permission: trials:create or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Trial",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Trial Name\",\n  \"status\": \"Completed\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/trials/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Trial ID"
+								}
+							]
+						},
+						"description": "Update a trial's information. All fields are optional. Permission: trials:edit or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Trial",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/trials/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Trial ID"
+								}
+							]
+						},
+						"description": "Delete a trial. Permission: trials:delete or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Assign Sponsor to Trial",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"sponsor_id\": \"uuid\",\n  \"can_edit\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/trials/:id/sponsors",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials",
+								":id",
+								"sponsors"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Trial ID"
+								}
+							]
+						},
+						"description": "Assign a sponsor to a trial. Permission: trials:edit or super_admin"
+					},
+					"response": []
+				},
+				{
+					"name": "Assign Site to Trial",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"site_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/trials/:id/sites",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"trials",
+								":id",
+								"sites"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "uuid",
+									"description": "Trial ID"
+								}
+							]
+						},
+						"description": "Assign a site to a trial. Permission: trials:edit or super_admin"
 					},
 					"response": []
 				}

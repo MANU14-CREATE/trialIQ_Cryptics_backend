@@ -16,12 +16,24 @@ const createSiteSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
   organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
+  address: z.string().optional().nullable(),
+  contact_person_name: z.string().optional().nullable(),
+  contact_person_phone: z.string().optional().nullable(),
+  contact_person_email: z.string().email().optional().nullable(),
+  contact_person_location: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 const updateSiteSchema = z.object({
   email: z.string().email('Invalid email format').optional(),
   phone: z.string().optional().nullable(),
   organization_id: z.string().uuid('Invalid organization ID').optional().nullable(),
+  address: z.string().optional().nullable(),
+  contact_person_name: z.string().optional().nullable(),
+  contact_person_phone: z.string().optional().nullable(),
+  contact_person_email: z.string().email().optional().nullable(),
+  contact_person_location: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 /**
@@ -131,13 +143,7 @@ export const create = async (req, res, next) => {
     const validatedData = createSiteSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
-    const site = await createSite(
-      validatedData.email,
-      validatedData.password,
-      validatedData.phone || null,
-      validatedData.organization_id || null,
-      createdBy
-    );
+    const site = await createSite(validatedData, createdBy);
 
     res.status(201).json({
       success: true,

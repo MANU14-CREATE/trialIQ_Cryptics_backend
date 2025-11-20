@@ -27,7 +27,9 @@ src/
 │   ├── organization.controller.js # Organization management endpoints
 │   ├── sponsor.controller.js     # Sponsor management endpoints
 │   ├── site.controller.js        # Site management endpoints
-│   └── provider.controller.js    # Provider management endpoints
+│   ├── provider.controller.js    # Provider management endpoints
+│   ├── patient.controller.js     # Patient management endpoints
+│   └── trial.controller.js       # Trial management endpoints
 ├── middleware/
 │   ├── auth.middleware.js        # JWT authentication
 │   ├── authorization.middleware.js # Role-based authorization
@@ -41,7 +43,9 @@ src/
 │   ├── organization.routes.js   # Organization routes
 │   ├── sponsor.routes.js        # Sponsor routes
 │   ├── site.routes.js           # Site routes
-│   └── provider.routes.js       # Provider routes
+│   ├── provider.routes.js       # Provider routes
+│   ├── patient.routes.js        # Patient routes
+│   └── trial.routes.js          # Trial routes
 ├── services/
 │   ├── auth.service.js          # Authentication business logic
 │   ├── user.service.js          # User business logic (via auth.service)
@@ -50,7 +54,9 @@ src/
 │   ├── organization.service.js  # Organization business logic
 │   ├── sponsor.service.js       # Sponsor business logic
 │   ├── site.service.js          # Site business logic
-│   └── provider.service.js      # Provider business logic
+│   ├── provider.service.js      # Provider business logic
+│   ├── patient.service.js       # Patient business logic
+│   └── trial.service.js         # Trial business logic
 ├── utils/
 │   └── jwt.js                   # JWT utilities
 └── index.js                     # Main server file
@@ -108,13 +114,17 @@ src/
    This will create:
    - **11 curated permissions**: `manage_users`, `manage_roles`, `manage_permissions`, `manage_organizations`, `manage_sponsors`, `manage_sites`, `manage_patients`, `manage_providers`, `manage_trials`, `view_reports`, `manage_settings`
    - **5 system roles** with permission mappings:
-     - `super-admin`: All permissions
+     - `super_admin`: All permissions
      - `multi-site-management`: `manage_organizations`, `manage_sites`, `view_reports`, `manage_trials`
      - `sponsor`: `manage_trials`, `view_reports`
      - `site`: `manage_patients`, `manage_providers`, `view_reports`
-     - `provider`: `manage_patients`, `view_reports`
-   - **3 test users**:
-     - `admin@test.com` / `admin123` (admin role)
+     - `provider`: `manage_patients`, `view_reports`   
+   - **7 test users**:
+     - `admin@test.com` / `admin123` (super_admin role)
+     - `organization@test.com` / `org123` (organization_admin role)
+     - `sponsor@test.com` / `sponsor123` (sponsor_admin role)
+     - `site@test.com` / `site123` (site_manager role)
+     - `provider@test.com` / `provider123` (provider role)
      - `user@test.com` / `user123` (user role)
      - `john.doe@example.com` / `password123` (user role)
 
@@ -365,12 +375,40 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   {
     "email": "sponsor@example.com",
     "password": "password123",
-    "phone": "+1234567890"  // optional
+    "phone": "+1234567890",  // optional
+    "address": "123 Sponsor St", // optional
+    "is_active": true // optional
+  }
+  ```
+
+- `PATCH /api/sponsors/:id` - Update a sponsor
+  - **Permission:** `sponsors:edit` or `super_admin`
+  ```json
+  {
+    "address": "456 Updated Street",
+    "is_active": false
   }
   ```
 
 - `DELETE /api/sponsors/:id` - Delete sponsor
   - **Permission:** `sponsors:delete` or `super_admin`
+
+#### Sponsor Documents
+
+- `POST /api/sponsors/:sponsorId/documents` - Upload a document for a sponsor
+  - **Permission:** `sponsors:edit` or `super_admin`
+
+- `GET /api/sponsors/:sponsorId/documents` - Get all documents for a sponsor
+    - **Permission:** `sponsors:view` or `super_admin`
+
+- `GET /api/sponsors/:sponsorId/documents/:id` - Get a specific document by ID
+    - **Permission:** `sponsors:view` or `super_admin`
+
+- `PUT /api/sponsors/:sponsorId/documents/:id` - Update a document's details
+    - **Permission:** `sponsors:edit` or `super_admin`
+
+- `DELETE /api/sponsors/:sponsorId/documents/:id` - Delete a document
+    - **Permission:** `sponsors:delete` or `super_admin`
 
 ### Site Routes (Protected)
 
@@ -423,7 +461,9 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
     "email": "provider@example.com",
     "password": "password123",
     "phone": "+1234567890",  // optional
-    "site_id": "uuid"  // optional
+    "site_id": "uuid",  // optional
+    "speciality": "Cardiology", // optional
+    "is_active": true // optional
   }
   ```
 
@@ -433,12 +473,54 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   {
     "email": "newemail@example.com",  // optional
     "phone": "+1234567890",  // optional
-    "site_id": "uuid"  // optional
+    "site_id": "uuid",  // optional
+    "speciality": "Neurology", // optional
+    "is_active": false // optional
   }
   ```
 
 - `DELETE /api/providers/:id` - Delete provider
   - **Permission:** `providers:delete` or `super_admin`
+
+### Patient Routes (Protected)
+
+- `GET /api/patients` - Get all patients
+  - **Permission:** `patients:view`
+
+- `GET /api/patients/:id` - Get patient by ID
+  - **Permission:** `patients:view`
+
+- `POST /api/patients` - Create a new patient
+  - **Permission:** `patients:create`
+
+- `PUT /api/patients/:id` - Update patient
+  - **Permission:** `patients:edit`
+
+- `DELETE /api/patients/:id` - Delete patient
+  - **Permission:** `patients:delete`
+
+### Trial Routes (Protected)
+
+- `GET /api/trials` - Get all trials
+  - **Permission:** `trials:view`
+
+- `GET /api/trials/:id` - Get trial by ID
+  - **Permission:** `trials:view`
+
+- `POST /api/trials` - Create a new trial
+  - **Permission:** `trials:create`
+
+- `PUT /api/trials/:id` - Update trial
+  - **Permission:** `trials:edit`
+
+- `DELETE /api/trials/:id` - Delete trial
+  - **Permission:** `trials:delete`
+
+- `POST /api/trials/:id/sponsors` - Assign sponsor to trial
+    - **Permission:** `trials:edit`
+
+- `POST /api/trials/:id/sites` - Assign site to trial
+    - **Permission:** `trials:edit`
 
 ### Health Check
 
@@ -481,7 +563,6 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
    ```
 
 ## 🌱 Database Seeding
-
 The project includes a seed script to populate the database with test users for development and testing.
 
 ### Run Seed Script
@@ -571,8 +652,12 @@ See `POSTMAN_API_DOCUMENTATION.md` for detailed Postman usage instructions.
 After running `npm run seed`, you can use these test accounts:
 
 | Email | Password | Role |
-|-------|----------|------|
-| `admin@test.com` | `admin123` | admin |
+|--------------------------|-----------|--------------------|
+| `admin@test.com` | `admin123` | super_admin |
+| `organization@test.com` | `org123` | organization_admin |
+| `sponsor@test.com` | `sponsor123` | sponsor_admin |
+| `site@test.com` | `site123` | site_manager |
+| `provider@test.com` | `provider123` | provider |
 | `user@test.com` | `user123` | user |
 | `john.doe@example.com` | `password123` | user |
 
@@ -649,4 +734,3 @@ curl -X POST http://localhost:4000/api/auth/refresh \
 ## 📄 License
 
 ISC
-

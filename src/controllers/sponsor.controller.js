@@ -3,14 +3,23 @@ import {
   getAllSponsors,
   getSponsorById,
   createSponsor,
+  updateSponsor,
   deleteSponsor,
 } from '../services/sponsor.service.js';
 
 // Validation schemas
 const createSponsorSchema = z.object({
+  name: z.string(),
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
+});
+
+const updateSponsorSchema = z.object({
+  address: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 /**
@@ -67,9 +76,12 @@ export const create = async (req, res, next) => {
     const createdBy = req.user?.userId || null;
 
     const sponsor = await createSponsor(
+      validatedData.name,
       validatedData.email,
       validatedData.password,
       validatedData.phone || null,
+      validatedData.address || null,
+      validatedData.is_active,
       createdBy
     );
 
@@ -96,6 +108,45 @@ export const create = async (req, res, next) => {
       error.message === 'Sponsor admin role not found'
     ) {
       return res.status(409).json({
+        success: false,
+        error: {
+          message: error.message,
+        },
+      });
+    }
+    next(error);
+  }
+};
+
+/**
+ * Update a sponsor
+ */
+export const update = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const validatedData = updateSponsorSchema.parse(req.body);
+
+    const sponsor = await updateSponsor(id, validatedData);
+
+    res.json({
+      success: true,
+      message: 'Sponsor updated successfully',
+      data: {
+        sponsor,
+      },
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+    if (error.message === 'Sponsor not found') {
+      return res.status(404).json({
         success: false,
         error: {
           message: error.message,

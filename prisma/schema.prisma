@@ -18,11 +18,38 @@ enum AppEntityType {
   provider
 }
 
+enum Gender {
+  Male
+  Female
+  Other
+}
+
+enum PatientStatus {
+  Active
+  Inactive
+  Completed
+}
+
+enum TrialStatus {
+  Active
+  Completed
+  Paused
+}
+
+enum DocumentType {
+  PDF
+  DOC
+  DOCX
+  JPG
+  PNG
+}
+
 // ----------------------------------------------------
 // USERS
 // ----------------------------------------------------
 model User {
   id         String   @id @default(uuid()) @db.Uuid
+  name       String?
   email      String?  @unique
   password   String
   phone      String?
@@ -42,6 +69,8 @@ model User {
   createdSponsors      Sponsor[]      @relation("UserCreatedSponsors")
   createdSites         Site[]         @relation("UserCreatedSites")
   createdProviders     Provider[]     @relation("UserCreatedProviders")
+  createdPatients      Patient[]      @relation("UserCreatedPatients")
+  createdTrials        Trial[]        @relation("UserCreatedTrials")
 
   // One-to-one relationships (a user can belong to only one entity)
   organization Organization?
@@ -104,18 +133,39 @@ model RolePermission {
 // ORGANIZATIONS
 // ----------------------------------------------------
 model Organization {
-  id         String   @id @default(uuid()) @db.Uuid
-  user_id    String   @unique @db.Uuid
-  created_by String?  @db.Uuid
-  created_at DateTime @default(now()) @db.Timestamptz
-  updated_at DateTime @updatedAt @db.Timestamptz
+  id                    String   @id @default(uuid()) @db.Uuid
+  user_id               String   @unique @db.Uuid
+  address               String?
+  description           String?
+  contact_person_name   String?
+  contact_person_phone  String?
+  contact_person_email  String?
+  is_active             Boolean  @default(true)
+  created_by            String?  @db.Uuid
+  created_at            DateTime @default(now()) @db.Timestamptz
+  updated_at            DateTime @updatedAt @db.Timestamptz
 
-  user      User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  createdBy User?  @relation("UserCreatedOrganizations", fields: [created_by], references: [id], onDelete: SetNull)
+  user      User                   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdBy User?                  @relation("UserCreatedOrganizations", fields: [created_by], references: [id], onDelete: SetNull)
   sites     Site[]
+  documents OrganizationDocument[]
 
   @@index([user_id])
   @@index([created_by])
+}
+
+model OrganizationDocument {
+  id                String       @id @default(uuid()) @db.Uuid
+  organization_id   String       @db.Uuid
+  document_name     String
+  document_type     DocumentType?
+  document_tags     String?
+  document_url      String?
+  created_at        DateTime     @default(now()) @db.Timestamptz
+  updated_at        DateTime     @updatedAt @db.Timestamptz
+  organization      Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+
+  @@index([organization_id])
 }
 
 // ----------------------------------------------------
@@ -124,32 +174,89 @@ model Organization {
 model Sponsor {
   id         String   @id @default(uuid()) @db.Uuid
   user_id    String   @unique @db.Uuid
+  address    String?
+  is_active  Boolean  @default(true)
   created_by String?  @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz
   updated_at DateTime @updatedAt @db.Timestamptz
 
-  user      User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  createdBy User? @relation("UserCreatedSponsors", fields: [created_by], references: [id], onDelete: SetNull)
+  user      User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdBy User?             @relation("UserCreatedSponsors", fields: [created_by], references: [id], onDelete: SetNull)
+  trials    TrialSponsor[]
+  documents SponsorDocument[]
 
   @@index([user_id])
   @@index([created_by])
 }
 
+model SponsorDocument {
+  id            String       @id @default(uuid()) @db.Uuid
+  sponsor_id    String       @db.Uuid
+  document_name String
+  document_type DocumentType?
+  document_tags String?
+  document_url  String?
+  created_at    DateTime     @default(now()) @db.Timestamptz
+  updated_at    DateTime     @updatedAt @db.Timestamptz
+  sponsor       Sponsor      @relation(fields: [sponsor_id], references: [id], onDelete: Cascade)
+
+  @@index([sponsor_id])
+}
+
+// ----------------------------------------------------
+// TRIALS
+// ----------------------------------------------------
+model Trial {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  start_date  DateTime?
+  end_date    DateTime?
+  status      TrialStatus   @default(Active)
+  created_by  String?       @db.Uuid
+  created_at  DateTime      @default(now()) @db.Timestamptz
+  updated_at  DateTime      @updatedAt @db.Timestamptz
+
+  createdBy User?          @relation("UserCreatedTrials", fields: [created_by], references: [id], onDelete: SetNull)
+  sponsors  TrialSponsor[]
+  sites     Site[]
+}
+
+model TrialSponsor {
+  trial_id   String  @db.Uuid
+  sponsor_id String  @db.Uuid
+  can_edit   Boolean @default(false)
+
+  trial   Trial   @relation(fields: [trial_id], references: [id], onDelete: Cascade)
+  sponsor Sponsor @relation(fields: [sponsor_id], references: [id], onDelete: Cascade)
+
+  @@id([trial_id, sponsor_id])
+}
+
+
 // ----------------------------------------------------
 // SITES
 // ----------------------------------------------------
 model Site {
-  id              String   @id @default(uuid()) @db.Uuid
-  user_id         String   @unique @db.Uuid
-  organization_id String?  @db.Uuid
-  created_by      String?  @db.Uuid
-  created_at      DateTime @default(now()) @db.Timestamptz
-  updated_at      DateTime @updatedAt @db.Timestamptz
+  id                      String    @id @default(uuid()) @db.Uuid
+  user_id                 String    @unique @db.Uuid
+  organization_id         String?   @db.Uuid
+  address                 String?
+  contact_person_name     String?
+  contact_person_phone    String?
+  contact_person_email    String?
+  contact_person_location String?
+  is_active               Boolean   @default(true)
+  created_by              String?   @db.Uuid
+  created_at              DateTime  @default(now()) @db.Timestamptz
+  updated_at              DateTime  @updatedAt @db.Timestamptz
 
   user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
   organization Organization? @relation(fields: [organization_id], references: [id], onDelete: SetNull)
   createdBy    User?         @relation("UserCreatedSites", fields: [created_by], references: [id], onDelete: SetNull)
   providers    Provider[]
+  patients     Patient[]
+  trials       Trial[]
 
   @@index([user_id])
   @@index([organization_id])
@@ -163,6 +270,8 @@ model Provider {
   id         String   @id @default(uuid()) @db.Uuid
   user_id    String   @unique @db.Uuid
   site_id    String?  @db.Uuid
+  speciality String?
+  is_active  Boolean  @default(true)
   created_by String?  @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz
   updated_at DateTime @updatedAt @db.Timestamptz
@@ -172,6 +281,31 @@ model Provider {
   createdBy User? @relation("UserCreatedProviders", fields: [created_by], references: [id], onDelete: SetNull)
 
   @@index([user_id])
+  @@index([site_id])
+  @@index([created_by])
+}
+
+// ----------------------------------------------------
+// PATIENTS
+// ----------------------------------------------------
+model Patient {
+  id              String        @id @default(uuid()) @db.Uuid
+  patient_id      String        @unique
+  first_name      String
+  last_name       String
+  dob             DateTime?
+  gender          Gender?
+  site_id         String?       @db.Uuid
+  enrollment_date DateTime?
+  status          PatientStatus @default(Active)
+  created_by      String?       @db.Uuid
+  created_at      DateTime      @default(now()) @db.Timestamptz
+  updated_at      DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  site      Site? @relation(fields: [site_id], references: [id], onDelete: SetNull)
+  createdBy User? @relation("UserCreatedPatients", fields: [created_by], references: [id], onDelete: SetNull)
+
   @@index([site_id])
   @@index([created_by])
 }

@@ -16,12 +16,16 @@ const createProviderSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
   site_id: z.string().uuid('Invalid site ID').optional().nullable(),
+  speciality: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 const updateProviderSchema = z.object({
   email: z.string().email('Invalid email format').optional(),
   phone: z.string().optional().nullable(),
   site_id: z.string().uuid('Invalid site ID').optional().nullable(),
+  speciality: z.string().optional().nullable(),
+  is_active: z.boolean().optional(),
 });
 
 /**
@@ -164,6 +168,8 @@ export const create = async (req, res, next) => {
       validatedData.password,
       validatedData.phone || null,
       validatedData.site_id || null,
+      validatedData.speciality || null,
+      validatedData.is_active,
       createdBy
     );
 

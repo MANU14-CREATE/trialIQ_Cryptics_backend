@@ -54,6 +54,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -71,6 +72,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -90,6 +92,7 @@ export const getProviderById = async (id) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -107,6 +110,7 @@ export const getProviderById = async (id) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -131,6 +135,7 @@ export const getProviderByUserId = async (userId) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -148,6 +153,7 @@ export const getProviderByUserId = async (userId) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -159,7 +165,7 @@ export const getProviderByUserId = async (userId) => {
 /**
  * Create a new provider
  */
-export const createProvider = async (email, password, phone, siteId = null, createdBy = null) => {
+export const createProvider = async (name, email, password, phone, siteId = null, speciality = null, is_active = true, createdBy = null) => {
   // Check if user with email already exists
   if (email) {
     const existingUser = await prisma.user.findUnique({
@@ -212,6 +218,7 @@ export const createProvider = async (email, password, phone, siteId = null, crea
   // Create user with provider role
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
@@ -225,12 +232,15 @@ export const createProvider = async (email, password, phone, siteId = null, crea
     data: {
       user_id: user.id,
       site_id: siteId,
+      speciality,
+      is_active,
       created_by: createdBy,
     },
     include: {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -248,6 +258,7 @@ export const createProvider = async (email, password, phone, siteId = null, crea
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -277,7 +288,7 @@ export const updateProvider = async (id, data) => {
   }
 
   // Update user details if provided
-  if (data.email || data.phone) {
+  if (data.name || data.email || data.phone) {
     const userUpdateData = {};
     if (data.email) {
       // Check if email is already taken by another user
@@ -301,6 +312,9 @@ export const updateProvider = async (id, data) => {
       }
       userUpdateData.phone = data.phone;
     }
+    if (data.name) {
+      userUpdateData.name = data.name;
+    }
     
     await prisma.user.update({
       where: { id: provider.user_id },
@@ -309,7 +323,7 @@ export const updateProvider = async (id, data) => {
   }
 
   // Update provider (remove email and phone from data as they're handled above)
-  const { email, phone, ...providerData } = data;
+  const { name, email, phone, ...providerData } = data;
   const updatedProvider = await prisma.provider.update({
     where: { id },
     data: {
@@ -320,6 +334,7 @@ export const updateProvider = async (id, data) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -337,6 +352,7 @@ export const updateProvider = async (id, data) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -358,4 +374,3 @@ export const deleteProvider = async (id) => {
     where: { id },
   });
 };
-

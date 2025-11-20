@@ -12,6 +12,7 @@ export const getAllOrganizations = async () => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -28,6 +29,7 @@ export const getAllOrganizations = async () => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -47,6 +49,7 @@ export const getOrganizationById = async (id) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -63,6 +66,7 @@ export const getOrganizationById = async (id) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -87,6 +91,7 @@ export const getOrganizationByUserId = async (userId) => {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -103,6 +108,7 @@ export const getOrganizationByUserId = async (userId) => {
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -114,7 +120,20 @@ export const getOrganizationByUserId = async (userId) => {
 /**
  * Create a new organization
  */
-export const createOrganization = async (email, password, phone, createdBy = null) => {
+export const createOrganization = async (data, createdBy = null) => {
+  const {
+    name,
+    email,
+    password,
+    phone,
+    address,
+    description,
+    contact_person_name,
+    contact_person_phone,
+    contact_person_email,
+    is_active,
+  } = data;
+
   // Check if user with email already exists
   if (email) {
     const existingUser = await prisma.user.findUnique({
@@ -156,6 +175,7 @@ export const createOrganization = async (email, password, phone, createdBy = nul
   // Create user with organization_admin role
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
@@ -169,11 +189,18 @@ export const createOrganization = async (email, password, phone, createdBy = nul
     data: {
       user_id: user.id,
       created_by: createdBy,
+      address,
+      description,
+      contact_person_name,
+      contact_person_phone,
+      contact_person_email,
+      is_active,
     },
     include: {
       user: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           role: {
@@ -190,6 +217,7 @@ export const createOrganization = async (email, password, phone, createdBy = nul
       createdBy: {
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
         },
@@ -198,6 +226,48 @@ export const createOrganization = async (email, password, phone, createdBy = nul
   });
 
   return organization;
+};
+
+/**
+ * Update a new organization
+ */
+export const updateOrganization = async (organizationId, data) => {
+  const {
+    name,
+    phone,
+    address,
+    description,
+    contact_person_name,
+    contact_person_phone,
+    contact_person_email,
+    is_active,
+  } = data;
+
+  const organization = await getOrganizationById(organizationId);
+
+  // eslint-disable-next-line prefer-const
+  let userDataToUpdate = { name, phone };
+
+  await prisma.user.update({
+    where: { id: organization.user_id },
+    data: userDataToUpdate,
+  });
+
+  const organizationDataToUpdate = {
+    address,
+    description,
+    contact_person_name,
+    contact_person_phone,
+    contact_person_email,
+    is_active,
+  };
+
+  const updatedOrganization = await prisma.organization.update({
+    where: { id: organizationId },
+    data: organizationDataToUpdate,
+  });
+
+  return updatedOrganization;
 };
 
 /**
@@ -211,4 +281,3 @@ export const deleteOrganization = async (id) => {
     where: { id },
   });
 };
-
