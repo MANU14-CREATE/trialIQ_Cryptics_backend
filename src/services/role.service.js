@@ -17,7 +17,7 @@ export const getAllRoles = async (entityType = null, entityId = null, currentUse
   }
   // Only show all if super_admin/app_manager; else only roles created by currentUser
   if (currentUserRole !== 'super_admin' && currentUserRole !== 'app_manager') {
-    where.created_by = currentUser;
+    where.entity_id = currentUser;
   }
 
   return await prisma.role.findMany({

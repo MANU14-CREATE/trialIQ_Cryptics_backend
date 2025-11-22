@@ -6,6 +6,9 @@ const prisma = new PrismaClient();
 // System roles that can be assigned globally
 const SYSTEM_ROLES = ['super_admin', 'app_manager'];
 
+// Excluded roles for user filtering (users with these roles will not be returned)
+const EXCLUDED_ROLES = ['super_admin', 'user', 'organization_admin', 'sponsor_admin', 'site_manager', 'provider'];
+
 /**
  * Get current user's role name
  */
@@ -64,70 +67,8 @@ async function validateRoleAssignment(roleId, creatorId) {
   }
 
   // For other users, check if creator created this role
-  if (role.created_by !== creatorId) {
+  if (role.entity_id !== creatorId) {
     throw new Error('You can only assign roles that you created');
-  }
-
-  return true;
-}
-
-/**
- * Validate permissions assignment
- * - Creator can only assign permissions for modules they have access to
- * - Creator cannot assign higher permissions than they hold
- */
-async function validatePermissionsAssignment(permissions, creatorId) {
-  const creatorRole = await getCurrentUserRole(creatorId);
-
-  if (!creatorRole) {
-    throw new Error('Creator role not found');
-  }
-
-  // System roles can assign any permissions
-  if (SYSTEM_ROLES.includes(creatorRole.name.toLowerCase())) {
-    return true;
-  }
-
-  // Create a map of creator's permissions by module name
-  const creatorPermissionsMap = new Map();
-  creatorRole.permissions.forEach((perm) => {
-    creatorPermissionsMap.set(perm.module.name.toLowerCase(), {
-      can_view: perm.can_view,
-      can_create: perm.can_create,
-      can_edit: perm.can_edit,
-      can_delete: perm.can_delete,
-    });
-  });
-
-  // Validate each permission being assigned
-  for (const perm of permissions) {
-    const moduleName = perm.module_name.toLowerCase();
-    const creatorPerm = creatorPermissionsMap.get(moduleName);
-
-    // Check if creator has access to this module
-    if (!creatorPerm) {
-      throw new Error(`You do not have access to module: ${perm.module_name}`);
-    }
-
-    // Check if creator is trying to assign higher permissions than they have
-    // Map can_update to can_edit for validation
-    const requestedUpdate = perm.can_update !== undefined ? perm.can_update : perm.can_edit;
-
-    if (perm.can_view && !creatorPerm.can_view) {
-      throw new Error(`You cannot assign view permission for module: ${perm.module_name} (you don't have it)`);
-    }
-
-    if (perm.can_create && !creatorPerm.can_create) {
-      throw new Error(`You cannot assign create permission for module: ${perm.module_name} (you don't have it)`);
-    }
-
-    if (requestedUpdate && !creatorPerm.can_edit) {
-      throw new Error(`You cannot assign update/edit permission for module: ${perm.module_name} (you don't have it)`);
-    }
-
-    if (perm.can_delete && !creatorPerm.can_delete) {
-      throw new Error(`You cannot assign delete permission for module: ${perm.module_name} (you don't have it)`);
-    }
   }
 
   return true;
@@ -158,21 +99,29 @@ async function canAccessUser(targetUserId, currentUserId) {
     where: { id: targetUser.role_id },
   });
 
-  return role?.created_by === currentUserId;
+  return role?.entity_id === currentUserId;
 }
 
 /**
- * Create a new user with role and permissions
+ * Create a new user with role
  */
 export const createUser = async (userData, creatorId) => {
-  const { email, password, phone, role_id, permissions } = userData;
+  const { name, email, password, phone, role_id } = userData;
 
   // Validate role assignment
   await validateRoleAssignment(role_id, creatorId);
 
-  // Validate permissions assignment
-  if (permissions && permissions.length > 0) {
-    await validatePermissionsAssignment(permissions, creatorId);
+  // Get the role to validate it's in allowed roles
+  const roleToAssign = await prisma.role.findUnique({
+    where: { id: role_id },
+  });
+
+  if (!roleToAssign) {
+    throw new Error('Role not found');
+  }
+
+  if (EXCLUDED_ROLES.includes(roleToAssign.name)) {
+    throw new Error('Cannot create user with this role');
   }
 
   // Check if user already exists (by email if provided)
@@ -200,26 +149,19 @@ export const createUser = async (userData, creatorId) => {
   // Hash password
   const hashedPassword = await argon2.hash(password);
 
-  // Get the role to create role permissions
-  const role = await prisma.role.findUnique({
-    where: { id: role_id },
-  });
-
-  if (!role) {
-    throw new Error('Role not found');
-  }
-
   // Create user
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
       role_id,
-      created_by: creatorId,
+      created_by: creatorId
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -237,88 +179,21 @@ export const createUser = async (userData, creatorId) => {
     },
   });
 
-  // If permissions are provided, update role permissions
-  if (permissions && permissions.length > 0) {
-    // Get module IDs from module names
-    const moduleNames = permissions.map((p) => p.module_name);
-    const modules = await prisma.module.findMany({
-      where: { name: { in: moduleNames } },
-    });
-
-    if (modules.length !== moduleNames.length) {
-      throw new Error('One or more modules not found');
-    }
-
-    // Create a map of module name to module ID
-    const moduleMap = new Map();
-    modules.forEach((module) => {
-      moduleMap.set(module.name.toLowerCase(), module.id);
-    });
-
-    // Delete existing role permissions for these modules
-    const moduleIds = modules.map((m) => m.id);
-    await prisma.rolePermission.deleteMany({
-      where: {
-        role_id: role_id,
-        module_id: { in: moduleIds },
-      },
-    });
-
-    // Create new role permissions
-    const rolePermissions = permissions.map((perm) => {
-      const moduleId = moduleMap.get(perm.module_name.toLowerCase());
-      // Map can_update to can_edit
-      const canEdit = perm.can_update !== undefined ? perm.can_update : perm.can_edit;
-
-      return {
-        role_id: role_id,
-        module_id: moduleId,
-        can_view: perm.can_view || false,
-        can_create: perm.can_create || false,
-        can_edit: canEdit || false,
-        can_delete: perm.can_delete || false,
-      };
-    });
-
-    await prisma.rolePermission.createMany({
-      data: rolePermissions,
-    });
-  }
-
-  // Return user with updated permissions
-  return await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      id: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
-      },
-    },
-  });
+  return user;
 };
 
 /**
- * Get all users (filtered by role creator)
+ * Get all users (filtered by role creator and allowed roles)
  */
 export const getAllUsers = async (currentUserId) => {
   const currentUserRole = await getCurrentUserRoleName(currentUserId);
 
-  // System roles can see all users
+  // System roles can see all users with allowed roles
   if (SYSTEM_ROLES.includes(currentUserRole?.toLowerCase())) {
-    return await prisma.user.findMany({
+    const users = await prisma.user.findMany({
       select: {
         id: true,
+        name: true,
         email: true,
         phone: true,
         role_id: true,
@@ -344,11 +219,13 @@ export const getAllUsers = async (currentUserId) => {
       },
       orderBy: { created_at: 'desc' },
     });
+    // Filter to only return users that don't have excluded roles
+    return users.filter(user => !EXCLUDED_ROLES.includes(user.role?.name));
   }
 
   // Get all roles created by current user
   const userRoles = await prisma.role.findMany({
-    where: { created_by: currentUserId },
+    where: { entity_id: currentUserId },
     select: { id: true },
   });
 
@@ -359,12 +236,13 @@ export const getAllUsers = async (currentUserId) => {
   }
 
   // Get users with roles created by current user
-  return await prisma.user.findMany({
+  const users = await prisma.user.findMany({
     where: {
       role_id: { in: roleIds },
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -390,6 +268,8 @@ export const getAllUsers = async (currentUserId) => {
     },
     orderBy: { created_at: 'desc' },
   });
+  // Filter to only return users that don't have excluded roles
+  return users.filter(user => !EXCLUDED_ROLES.includes(user.role?.name));
 };
 
 /**
@@ -407,6 +287,7 @@ export const getUserById = async (userId, currentUserId) => {
     where: { id: userId },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -436,6 +317,11 @@ export const getUserById = async (userId, currentUserId) => {
     throw new Error('User not found');
   }
 
+  // Check if user's role is in excluded roles
+  if (EXCLUDED_ROLES.includes(user.role?.name)) {
+    throw new Error('User not found');
+  }
+
   return user;
 };
 
@@ -443,7 +329,7 @@ export const getUserById = async (userId, currentUserId) => {
  * Update user (with permission checks)
  */
 export const updateUser = async (userId, updateData, currentUserId) => {
-  const { email, phone, role_id, permissions } = updateData;
+  const { name, email, phone, role_id } = updateData;
 
   // Check if current user can access this user
   const canAccess = await canAccessUser(userId, currentUserId);
@@ -464,11 +350,15 @@ export const updateUser = async (userId, updateData, currentUserId) => {
   // If role is being updated, validate role assignment
   if (role_id && role_id !== existingUser.role_id) {
     await validateRoleAssignment(role_id, currentUserId);
-  }
+    
+    // Validate new role is not in excluded roles
+    const newRole = await prisma.role.findUnique({
+      where: { id: role_id },
+    });
 
-  // If permissions are being updated, validate permissions assignment
-  if (permissions && permissions.length > 0) {
-    await validatePermissionsAssignment(permissions, currentUserId);
+    if (!newRole || EXCLUDED_ROLES.includes(newRole.name)) {
+      throw new Error('Cannot update user to this role');
+    }
   }
 
   // If email is being updated, check for duplicates
@@ -497,6 +387,7 @@ export const updateUser = async (userId, updateData, currentUserId) => {
   const updatedUser = await prisma.user.update({
     where: { id: userId },
     data: {
+      ...(name !== undefined && { name }),
       ...(email !== undefined && { email }),
       ...(phone !== undefined && { phone }),
       ...(role_id !== undefined && { role_id }),
@@ -504,6 +395,7 @@ export const updateUser = async (userId, updateData, currentUserId) => {
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -520,78 +412,6 @@ export const updateUser = async (userId, updateData, currentUserId) => {
       },
     },
   });
-
-  // If permissions are provided, update role permissions
-  if (permissions && permissions.length > 0) {
-    const finalRoleId = role_id || existingUser.role_id;
-
-    // Get module IDs from module names
-    const moduleNames = permissions.map((p) => p.module_name);
-    const modules = await prisma.module.findMany({
-      where: { name: { in: moduleNames } },
-    });
-
-    if (modules.length !== moduleNames.length) {
-      throw new Error('One or more modules not found');
-    }
-
-    // Create a map of module name to module ID
-    const moduleMap = new Map();
-    modules.forEach((module) => {
-      moduleMap.set(module.name.toLowerCase(), module.id);
-    });
-
-    // Delete existing role permissions for these modules
-    const moduleIds = modules.map((m) => m.id);
-    await prisma.rolePermission.deleteMany({
-      where: {
-        role_id: finalRoleId,
-        module_id: { in: moduleIds },
-      },
-    });
-
-    // Create new role permissions
-    const rolePermissions = permissions.map((perm) => {
-      const moduleId = moduleMap.get(perm.module_name.toLowerCase());
-      // Map can_update to can_edit
-      const canEdit = perm.can_update !== undefined ? perm.can_update : perm.can_edit;
-
-      return {
-        role_id: finalRoleId,
-        module_id: moduleId,
-        can_view: perm.can_view || false,
-        can_create: perm.can_create || false,
-        can_edit: canEdit || false,
-        can_delete: perm.can_delete || false,
-      };
-    });
-
-    await prisma.rolePermission.createMany({
-      data: rolePermissions,
-    });
-
-    // Return updated user with new permissions
-    return await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        phone: true,
-        role_id: true,
-        created_at: true,
-        updated_at: true,
-        role: {
-          include: {
-            permissions: {
-              include: {
-                module: true,
-              },
-            },
-          },
-        },
-      },
-    });
-  }
 
   return updatedUser;
 };

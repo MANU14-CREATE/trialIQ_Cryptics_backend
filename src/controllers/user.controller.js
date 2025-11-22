@@ -10,41 +10,18 @@ import {
 
 // Validation schemas
 const createUserSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email format').optional().nullable(),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   phone: z.string().optional().nullable(),
   role_id: z.string().uuid('Invalid role ID format'),
-  permissions: z
-    .array(
-      z.object({
-        module_name: z.string().min(1, 'Module name is required'),
-        can_view: z.boolean().default(false),
-        can_edit: z.boolean().default(false).optional(),
-        can_update: z.boolean().default(false).optional(), // Maps to can_edit
-        can_create: z.boolean().default(false),
-        can_delete: z.boolean().default(false),
-      })
-    )
-    .optional()
-    .default([]),
 });
 
 const updateUserSchema = z.object({
+  name: z.string().min(1, 'Name is required').optional().nullable(),
   email: z.string().email('Invalid email format').optional().nullable(),
   phone: z.string().optional().nullable(),
   role_id: z.string().uuid('Invalid role ID format').optional().nullable(),
-  permissions: z
-    .array(
-      z.object({
-        module_name: z.string().min(1, 'Module name is required'),
-        can_view: z.boolean().default(false),
-        can_edit: z.boolean().default(false).optional(),
-        can_update: z.boolean().default(false).optional(), // Maps to can_edit
-        can_create: z.boolean().default(false),
-        can_delete: z.boolean().default(false),
-      })
-    )
-    .optional(),
 });
 
 /**
@@ -98,7 +75,8 @@ export const create = async (req, res, next) => {
       error.message.includes('not found') ||
       error.message.includes('can only assign') ||
       error.message.includes('do not have access') ||
-      error.message.includes('cannot assign')
+      error.message.includes('cannot assign') ||
+      error.message.includes('Cannot create user with this role')
     ) {
       return res.status(400).json({
         success: false,
@@ -195,7 +173,8 @@ export const update = async (req, res, next) => {
       error.message.includes('do not have permission') ||
       error.message.includes('can only assign') ||
       error.message.includes('do not have access') ||
-      error.message.includes('cannot assign')
+      error.message.includes('cannot assign') ||
+      error.message.includes('Cannot update user to this role')
     ) {
       const statusCode = error.message.includes('not found') ||
         error.message.includes('do not have permission')

@@ -290,7 +290,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/users`
 
-Create a new user with role and permissions.
+Create a new user with role.
 
 **Headers:**
 ```
@@ -303,40 +303,20 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "name": "John Doe",
   "email": "newuser@example.com",
-  "password": "securepassword123",
+  "password": "password123",
   "phone": "+1234567890",
-  "role_id": "uuid",
-  "permissions": [
-    {
-      "module_name": "Users",
-      "can_view": true,
-      "can_create": false,
-      "can_edit": false,
-      "can_update": false,
-      "can_delete": false
-    },
-    {
-      "module_name": "Roles",
-      "can_view": true,
-      "can_create": true,
-      "can_edit": true,
-      "can_update": true,
-      "can_delete": false
-    }
-  ]
+  "role_id": "uuid"
 }
 ```
 
 **Note:** 
+- `name` is required
 - `email` and `phone` are optional, but at least one must be provided
 - `password` is required (minimum 6 characters)
 - `role_id` is required
-- `permissions` is optional. If provided, it will update the role's permissions for the specified modules
-- `can_update` maps to `can_edit` internally (both are supported for API compatibility)
 - If you are `super_admin` or `app_manager`, you can assign any role; otherwise, you can only assign roles you created
-- You can only assign permissions for modules you have access to
-- You cannot assign higher permissions than you currently hold
 
 **Success Response (201):**
 ```json
@@ -346,6 +326,7 @@ Content-Type: application/json
   "data": {
     "user": {
       "id": "uuid",
+      "name": "John Doe",
       "email": "newuser@example.com",
       "phone": "+1234567890",
       "role_id": "uuid",
@@ -478,28 +459,17 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "name": "Jane Doe",
   "email": "newemail@example.com",
   "phone": "+1234567890",
-  "role_id": "uuid",
-  "permissions": [
-    {
-      "module_name": "Users",
-      "can_view": true,
-      "can_create": true,
-      "can_edit": true,
-      "can_update": true,
-      "can_delete": false
-    }
-  ]
+  "role_id": "uuid"
 }
 ```
 
 **Note:** 
 - All fields are optional
+- `name` can be updated independently
 - If `role_id` is provided: if you are `super_admin` or `app_manager`, you can assign any role; otherwise, you can only assign roles you created
-- If `permissions` is provided, it will update the role's permissions for the specified modules
-- You can only assign permissions for modules you have access to
-- You cannot assign higher permissions than you currently hold
 - You can only update users whose roles you created
 
 **Success Response (200):**
@@ -508,7 +478,15 @@ Content-Type: application/json
   "success": true,
   "message": "User updated successfully",
   "data": {
-    "user": {...}
+    "user": {
+      "id": "uuid",
+      "name": "Jane Doe",
+      "email": "newemail@example.com",
+      "phone": "+1234567890",
+      "role_id": "uuid",
+      "created_at": "2024-01-01T00:00:00.000Z",
+      "updated_at": "2024-01-01T00:00:00.000Z"
+    }
   }
 }
 ```
@@ -518,7 +496,7 @@ Content-Type: application/json
 {
   "success": false,
   "error": {
-    "message": "You cannot assign higher permissions than you currently hold"
+    "message": "User not found or you do not have permission to update this user"
   }
 }
 ```

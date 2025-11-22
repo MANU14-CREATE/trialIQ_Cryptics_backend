@@ -5,6 +5,7 @@ import { verifyRefreshToken } from '../utils/jwt.js';
 
 // Validation schemas
 const registerSchema = z.object({
+  name: z.string().min(1, 'Name is required').optional().nullable(),
   email: z.string().email('Invalid email format').optional().nullable(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
@@ -46,6 +47,7 @@ export const register = async (req, res, next) => {
 
     // Register user
     const user = await registerUser(
+      validatedData.name,
       validatedData.email || null,
       validatedData.password,
       validatedData.phone || null,

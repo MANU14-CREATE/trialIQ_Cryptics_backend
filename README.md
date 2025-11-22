@@ -200,6 +200,7 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   - **Permission:** `users:create`
   ```json
   {
+    "name": "John Doe",  // optional
     "email": "newuser@example.com",  // optional (but at least email or phone required)
     "password": "securepassword123",  // required (min 6 characters)
     "phone": "+1234567890",  // optional (but at least email or phone required)
@@ -229,19 +230,10 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   - **Permission:** `users:edit`
   ```json
   {
+    "name": "Jane Doe",  // optional
     "email": "newemail@example.com",  // optional
     "phone": "+1234567890",  // optional
-    "role_id": "uuid",  // optional
-    "permissions": [  // optional
-      {
-        "module_name": "Users",
-        "can_view": true,
-        "can_create": true,
-        "can_edit": true,
-        "can_update": true,  // maps to can_edit internally
-        "can_delete": false
-      }
-    ]
+    "role_id": "uuid"  // optional
   }
   ```
   - **Note:** Can only update users whose roles were created by you (unless you are `super_admin` or `app_manager`)

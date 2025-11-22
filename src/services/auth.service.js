@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 /**
  * Register a new user
  */
-export const registerUser = async (email, password, phone = null, createdBy = null) => {
+export const registerUser = async (name, email, password, phone = null, createdBy = null) => {
   // Check if user already exists (by email if provided)
   if (email) {
     const existingUser = await prisma.user.findUnique({
@@ -36,6 +36,7 @@ export const registerUser = async (email, password, phone = null, createdBy = nu
   // Create user
   const user = await prisma.user.create({
     data: {
+      name,
       email,
       password: hashedPassword,
       phone,
@@ -43,6 +44,7 @@ export const registerUser = async (email, password, phone = null, createdBy = nu
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -133,6 +135,7 @@ export const getUserById = async (userId) => {
     where: { id: userId },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -168,6 +171,7 @@ export const getAllUsers = async () => {
   return await prisma.user.findMany({
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -229,6 +233,7 @@ export const updateUser = async (userId, data) => {
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,
@@ -274,6 +279,7 @@ export const assignRoleToUser = async (userId, roleId) => {
     },
     select: {
       id: true,
+      name: true,
       email: true,
       phone: true,
       role_id: true,

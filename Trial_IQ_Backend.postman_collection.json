@@ -302,6 +302,39 @@
 					"response": []
 				},
 				{
+					"name": "Create User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"newuser@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"role_id\": \"uuid\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Create a new user with role. Permission: users:create"
+					},
+					"response": []
+				},
+				{
 					"name": "Get All Users",
 					"request": {
 						"method": "GET",
@@ -376,7 +409,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"role_id\": \"uuid\"\n}"
+							"raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"newemail@example.com\",\n  \"phone\": \"+1234567890\",\n  \"role_id\": \"uuid\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/users/:id",
