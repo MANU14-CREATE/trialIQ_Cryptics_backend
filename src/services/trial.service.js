@@ -112,9 +112,10 @@ export const updateTrial = async (trialId, updateData) => {
 };
 
 /**
- * Delete trial
- * @param {string} trialId
- * @returns {Promise<void>}
+ * Delete a trial and all related relationships
+ * - Deletes trial-sponsor relationships (TrialSponsor)
+ * - Deletes trial-site relationships (_SiteToTrial)
+ * - Deletes the trial
  */
 export const deleteTrial = async (trialId) => {
   const trial = await prisma.trial.findUnique({
@@ -122,13 +123,36 @@ export const deleteTrial = async (trialId) => {
   });
 
   if (!trial) {
-    throw new Error('Trial not found');
+    throw new Error("Trial not found");
   }
 
-  await prisma.trial.delete({
-    where: { id: trialId },
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      // 1) Disconnect all sites (removes join-table entries)
+      await tx.trial.update({
+        where: { id: trialId },
+        data: {
+          sites: { set: [] },
+        },
+      });
+
+      // 2) Delete trial-sponsor relationships
+      await tx.trialSponsor.deleteMany({
+        where: { trial_id: trialId },
+      });
+
+      // 3) Delete the trial
+      await tx.trial.delete({
+        where: { id: trialId },
+      });
+    });
+
+    return { success: true, message: "Trial deleted successfully" };
+  } catch (error) {
+    throw new Error(`Failed to delete trial: ${error.message}`);
+  }
 };
+
 
 /**
  * Assign a sponsor to a trial

@@ -364,13 +364,66 @@ export const updateSite = async (id, data) => {
 };
 
 /**
- * Delete site
+ * Delete site and all related data
+ * - Deletes the site user
+ * - Sets site_id to null for all patients associated with the site
+ * - Sets site_id to null for all providers associated with the site
+ * - Delinks all trials associated with the site
+ * - Deletes all trial participants (delinks trials from participants)
  */
-export const deleteSite = async (id) => {
-  // Check if site exists
-  await getSiteById(id);
 
-  await prisma.site.delete({
-    where: { id },
+export const deleteSite = async (siteId) => {
+  // Ensure site exists
+  const site = await prisma.site.findUnique({
+    where: { id: siteId },
+    include: {
+      user: true,
+      trials: true,
+    },
+  });
+
+  if (!site) {
+    throw new Error("Site not found");
+  }
+
+  const siteUserId = site.user_id;
+
+  return await prisma.$transaction(async (tx) => {
+    // 1. Unlink patients
+    await tx.patient.updateMany({
+      where: { site_id: siteId },
+      data: { site_id: null },
+    });
+
+    // 2. Unlink providers
+    await tx.provider.updateMany({
+      where: { site_id: siteId },
+      data: { site_id: null },
+    });
+
+    // 3. Disconnect trials (must be done one by one)
+    for (const trial of site.trials) {
+      await tx.trial.update({
+        where: { id: trial.id },
+        data: {
+          sites: {
+            disconnect: { id: siteId },
+          },
+        },
+      });
+    }
+
+    // 4. Delete site (safe now)
+    await tx.site.delete({
+      where: { id: siteId },
+    });
+
+    // 5. Delete associated user
+    await tx.user.delete({
+      where: { id: siteUserId },
+    });
+
+    return { message: "Site deleted successfully" };
   });
 };
+

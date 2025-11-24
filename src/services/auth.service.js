@@ -105,6 +105,62 @@ export const loginUser = async (identifier, password) => {
     throw new Error('Invalid email/phone or password');
   }
 
+  // Check if user's related entity is active
+  // For site users
+  if (user.site && !user.site.is_active) {
+    throw new Error('Site is inactive. Login not allowed');
+  }
+
+  // For sponsor users
+  if (user.sponsor && !user.sponsor.is_active) {
+    throw new Error('Sponsor is inactive. Login not allowed');
+  }
+
+  // For provider users
+  if (user.provider && !user.provider.is_active) {
+    throw new Error('Provider is inactive. Login not allowed');
+  }
+
+  // For organization users
+  if (user.organization && !user.organization.is_active) {
+    throw new Error('Organization is inactive. Login not allowed');
+  }
+
+  // Check if user's role was created by an inactive site/sponsor/provider/organization
+  if (user.role && user.role.entity_id) {
+    const roleCreator = await prisma.user.findUnique({
+      where: { id: user.role.entity_id },
+      include: {
+        site: true,
+        sponsor: true,
+        provider: true,
+        organization: true,
+      },
+    });
+
+    if (roleCreator) {
+      // If role creator is a site user and site is inactive
+      if (roleCreator.site && !roleCreator.site.is_active) {
+        throw new Error('Your organization (Site) is inactive. Login not allowed');
+      }
+
+      // If role creator is a sponsor user and sponsor is inactive
+      if (roleCreator.sponsor && !roleCreator.sponsor.is_active) {
+        throw new Error('Your organization (Sponsor) is inactive. Login not allowed');
+      }
+
+      // If role creator is a provider user and provider is inactive
+      if (roleCreator.provider && !roleCreator.provider.is_active) {
+        throw new Error('Your organization (Provider) is inactive. Login not allowed');
+      }
+
+      // If role creator is an organization user and organization is inactive
+      if (roleCreator.organization && !roleCreator.organization.is_active) {
+        throw new Error('Your organization is inactive. Login not allowed');
+      }
+    }
+  }
+
   // Generate tokens
   const accessToken = generateAccessToken({
     userId: user.id,

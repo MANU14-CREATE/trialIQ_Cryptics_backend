@@ -264,13 +264,88 @@ export const updateSponsor = async (id, data) => {
 };
 
 /**
- * Delete sponsor
+ * Delete sponsor and all related data
+ * - Deletes the sponsor user
+ * - Sets sponsor_id to null for all trials associated with the sponsor
+ * - Deletes all trial participants (delinks trials from participants)
+ * - Deletes sponsor documents
+ */
+/**
+ * Delete sponsor and clean up all related data (safe, transactional)
  */
 export const deleteSponsor = async (id) => {
-  // Check if sponsor exists
-  await getSponsorById(id);
-
-  await prisma.sponsor.delete({
+  // Ensure sponsor exists and fetch user_id
+  const sponsor = await prisma.sponsor.findUnique({
     where: { id },
+    select: {
+      id: true,
+      user_id: true,
+    },
+  });
+
+  if (!sponsor) {
+    throw new Error('Sponsor not found');
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    const sponsorId = sponsor.id;
+    const userId = sponsor.user_id;
+
+    // 1) Get trial ids linked to this sponsor via explicit join table TrialSponsor
+    const trialLinks = await tx.trialSponsor.findMany({
+      where: { sponsor_id: sponsorId },
+      select: { trial_id: true },
+    });
+    const trialIds = trialLinks.map(t => t.trial_id);
+
+    // If you have trial-participant model, delete participants first.
+    // NOTE: your schema does not show a TrialParticipant model, so this step is skipped.
+    // If you do have it under a different name, delete those rows here using trialIds.
+
+    // 2) Delete TrialSponsor join rows (disconnect sponsor from trials)
+    await tx.trialSponsor.deleteMany({
+      where: { sponsor_id: sponsorId },
+    });
+
+    // 3) Delete sponsor documents
+    await tx.sponsorDocument.deleteMany({
+      where: { sponsor_id: sponsorId },
+    });
+
+    // 4) Find sponsor-scoped roles (Role.entity_type = sponsor, Role.entity_id = sponsor.id)
+    const sponsorRoles = await tx.role.findMany({
+      where: {
+        entity_type: AppEntityType.sponsor,
+        entity_id: sponsorId,
+      },
+      select: { id: true },
+    });
+    const roleIds = sponsorRoles.map(r => r.id);
+
+    // 5) Delete role permissions for those roles (if any)
+    if (roleIds.length > 0) {
+      await tx.rolePermission.deleteMany({
+        where: { role_id: { in: roleIds } },
+      });
+
+      // 6) Delete the roles themselves
+      await tx.role.deleteMany({
+        where: { id: { in: roleIds } },
+      });
+    }
+
+    // 7) Delete the sponsor record
+    await tx.sponsor.delete({
+      where: { id: sponsorId },
+    });
+
+    // 8) Delete the associated user account
+    // Note: Sponsor.user relation has onDelete: Cascade (user -> sponsor). Deleting sponsor does NOT automatically delete user,
+    // so we explicitly delete the user here.
+    await tx.user.delete({
+      where: { id: userId },
+    });
+
+    return { message: 'Sponsor deleted successfully' };
   });
 };

@@ -127,9 +127,9 @@ async function main() {
 
   // organization_admin: Manages organization-level data (roles, sites, providers)
   await setRolePermissions('organization_admin', {
-    Users: { view: false, create: false, edit: false, delete: true },
+    Users: { view: true, create: true, edit: true, delete: true },
     Roles: { view: true, create: true, edit: true, delete: true },
-    Modules: { view: false, create: false, edit: false, delete: false },
+    Modules: { view: true, create: true, edit: true, delete: true },
     Organizations: { view: false, create: false, edit: false, delete: false }, // Can view their own
     Sponsors: { view: false, create: false, edit: false, delete: false },
     Sites: { view: true, create: true, edit: true, delete: true },
