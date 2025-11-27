@@ -6,6 +6,7 @@ import {
   updateSponsor,
   deleteSponsor,
 } from '../services/sponsor.service.js';
+import { authorizeAdminOnly } from '../policies/admin.policy.js';
 
 // Validation schemas
 const createSponsorSchema = z.object({
@@ -18,6 +19,9 @@ const createSponsorSchema = z.object({
 });
 
 const updateSponsorSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().email('Invalid email format').optional(),
+  phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   is_active: z.boolean().optional(),
 });
@@ -72,6 +76,7 @@ export const getById = async (req, res, next) => {
  */
 export const create = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const validatedData = createSponsorSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
@@ -102,6 +107,12 @@ export const create = async (req, res, next) => {
         },
       });
     }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (
       error.message === 'User with this email already exists' ||
       error.message === 'User with this phone already exists' ||
@@ -123,6 +134,7 @@ export const create = async (req, res, next) => {
  */
 export const update = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const { id } = req.params;
     const validatedData = updateSponsorSchema.parse(req.body);
 
@@ -145,6 +157,12 @@ export const update = async (req, res, next) => {
         },
       });
     }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (error.message === 'Sponsor not found') {
       return res.status(404).json({
         success: false,
@@ -162,6 +180,7 @@ export const update = async (req, res, next) => {
  */
 export const remove = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const { id } = req.params;
     await deleteSponsor(id);
 
@@ -170,6 +189,12 @@ export const remove = async (req, res, next) => {
       message: 'Sponsor deleted successfully',
     });
   } catch (error) {
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (error.message === 'Sponsor not found') {
       return res.status(404).json({
         success: false,
@@ -181,4 +206,5 @@ export const remove = async (req, res, next) => {
     next(error);
   }
 };
+
 

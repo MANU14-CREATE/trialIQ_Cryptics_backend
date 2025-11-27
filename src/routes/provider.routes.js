@@ -15,11 +15,11 @@ const router = express.Router();
 router.use(authenticate);
 
 // Provider routes
-router.get('/', authorize(['providers:view', 'super_admin']), getAll);
-router.get('/:id', authorize(['providers:view', 'super_admin']), getById);
-router.post('/', authorize(['providers:create', 'super_admin']), create);
-router.put('/:id', authorize(['providers:edit', 'super_admin']), update);
-router.delete('/:id', authorize(['providers:delete', 'super_admin']), remove);
+router.get('/', authorize('providers:view'), getAll);
+router.get('/:id', authorize('providers:view'), getById);
+router.post('/', authorize('providers:create'), create);
+router.put('/:id', authorize('providers:edit'), update);
+router.delete('/:id', authorize('providers:delete'), remove);
 
 export default router;
 

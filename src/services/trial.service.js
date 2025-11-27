@@ -2,6 +2,23 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+const TRIAL_INCLUDE = {
+  sponsors: {
+    include: {
+      sponsor: {
+        include: {
+          user: true
+        }
+      }
+    }
+  },
+  sites: {
+    include: {
+      user: true
+    }
+  }
+};
+
 /**
  * Create a new trial
  * @param {object} trialData
@@ -9,21 +26,23 @@ const prisma = new PrismaClient();
  * @returns {Promise<object>}
  */
 export const createTrial = async (trialData, user) => {
-  const { name, description, start_date, end_date, status } = trialData;
-  const creatorId = user.userId;
+  return prisma.$transaction(async (tx) => {
+    const { name, description, start_date, end_date, status } = trialData;
+    const creatorId = user.userId;
 
-  const trial = await prisma.trial.create({
-    data: {
-      name,
-      description,
-      start_date,
-      end_date,
-      status,
-      created_by: creatorId,
-    },
+    const trial = await tx.trial.create({
+      data: {
+        name,
+        description,
+        start_date,
+        end_date,
+        status,
+        created_by: creatorId,
+      },
+    });
+
+    return trial;
   });
-
-  return trial;
 };
 
 /**
@@ -33,22 +52,7 @@ export const createTrial = async (trialData, user) => {
 export const getAllTrials = async () => {
   return await prisma.trial.findMany({
     orderBy: { created_at: 'desc' },
-    include: {
-      sponsors: {
-        include: {
-          sponsor: {
-            include: {
-              user: true
-            }
-          }
-        }
-      },
-      sites: {
-        include: {
-          user: true
-        }
-      }
-    }
+    include: TRIAL_INCLUDE,
   });
 };
 
@@ -60,22 +64,7 @@ export const getAllTrials = async () => {
 export const getTrialById = async (trialId) => {
   const trial = await prisma.trial.findUnique({
     where: { id: trialId },
-    include: {
-      sponsors: {
-        include: {
-          sponsor: {
-            include: {
-              user: true
-            }
-          }
-        }
-      },
-      sites: {
-        include: {
-          user: true
-        }
-      }
-    }
+    include: TRIAL_INCLUDE,
   });
 
   if (!trial) {
@@ -92,23 +81,25 @@ export const getTrialById = async (trialId) => {
  * @returns {Promise<object>}
  */
 export const updateTrial = async (trialId, updateData) => {
-  const trial = await prisma.trial.findUnique({
-    where: { id: trialId },
+  return prisma.$transaction(async (tx) => {
+    const trial = await tx.trial.findUnique({
+      where: { id: trialId },
+    });
+
+    if (!trial) {
+      throw new Error('Trial not found');
+    }
+
+    const updatedTrial = await tx.trial.update({
+      where: { id: trialId },
+      data: {
+        ...updateData,
+        updated_at: new Date(),
+      },
+    });
+
+    return updatedTrial;
   });
-
-  if (!trial) {
-    throw new Error('Trial not found');
-  }
-
-  const updatedTrial = await prisma.trial.update({
-    where: { id: trialId },
-    data: {
-      ...updateData,
-      updated_at: new Date(),
-    },
-  });
-
-  return updatedTrial;
 };
 
 /**
@@ -162,31 +153,33 @@ export const deleteTrial = async (trialId) => {
  * @returns {Promise<object>}
  */
 export const assignSponsorToTrial = async (trialId, sponsorId, can_edit) => {
-  const trial = await prisma.trial.findUnique({
-    where: { id: trialId },
+  return prisma.$transaction(async (tx) => {
+    const trial = await tx.trial.findUnique({
+      where: { id: trialId },
+    });
+
+    if (!trial) {
+      throw new Error('Trial not found');
+    }
+
+    const sponsor = await tx.sponsor.findUnique({
+      where: { id: sponsorId },
+    });
+
+    if (!sponsor) {
+      throw new Error('Sponsor not found');
+    }
+
+    const trialSponsor = await tx.trialSponsor.create({
+      data: {
+        trial_id: trialId,
+        sponsor_id: sponsorId,
+        can_edit: can_edit,
+      },
+    });
+
+    return trialSponsor;
   });
-
-  if (!trial) {
-    throw new Error('Trial not found');
-  }
-
-  const sponsor = await prisma.sponsor.findUnique({
-    where: { id: sponsorId },
-  });
-
-  if (!sponsor) {
-    throw new Error('Sponsor not found');
-  }
-
-  const trialSponsor = await prisma.trialSponsor.create({
-    data: {
-      trial_id: trialId,
-      sponsor_id: sponsorId,
-      can_edit: can_edit,
-    },
-  });
-
-  return trialSponsor;
 };
 
 /**
@@ -196,32 +189,34 @@ export const assignSponsorToTrial = async (trialId, sponsorId, can_edit) => {
  * @returns {Promise<object>}
  */
 export const assignSiteToTrial = async (trialId, siteId) => {
-  const trial = await prisma.trial.findUnique({
-    where: { id: trialId },
-  });
+  return prisma.$transaction(async (tx) => {
+    const trial = await tx.trial.findUnique({
+      where: { id: trialId },
+    });
 
-  if (!trial) {
-    throw new Error('Trial not found');
-  }
+    if (!trial) {
+      throw new Error('Trial not found');
+    }
 
-  const site = await prisma.site.findUnique({
-    where: { id: siteId },
-  });
+    const site = await tx.site.findUnique({
+      where: { id: siteId },
+    });
 
-  if (!site) {
-    throw new Error('Site not found');
-  }
+    if (!site) {
+      throw new Error('Site not found');
+    }
 
-  const updatedTrial = await prisma.trial.update({
-    where: { id: trialId },
-    data: {
-      sites: {
-        connect: {
-          id: siteId,
+    const updatedTrial = await tx.trial.update({
+      where: { id: trialId },
+      data: {
+        sites: {
+          connect: {
+            id: siteId,
+          },
         },
       },
-    },
-  });
+    });
 
-  return updatedTrial;
+    return updatedTrial;
+  });
 };

@@ -1,7 +1,38 @@
 import { PrismaClient, AppEntityType } from '@prisma/client';
 import argon2 from 'argon2';
+import { ROLE_ORGANIZATION_ADMIN, ROLE_SITE_MANAGER, ROLE_PROVIDER } from '../constants/roles.js';
+import { updateUserFromSite, validateUserUniqueness } from './user.service.js';
 
 const prisma = new PrismaClient();
+
+const PROVIDER_INCLUDE = {
+  user: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: {
+        include: {
+          permissions: {
+            include: {
+              module: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  site: true,
+  createdBy: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+    },
+  },
+};
 
 /**
  * Get all providers
@@ -13,7 +44,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
   const where = {};
   
   // If user is organization_admin, only show providers from sites under their organization
-  if (currentUserRole === 'organization_admin' && currentUserId) {
+  if (currentUserRole === ROLE_ORGANIZATION_ADMIN && currentUserId) {
     const userOrganization = await prisma.organization.findUnique({
       where: { user_id: currentUserId },
       include: {
@@ -31,7 +62,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
     }
   }
   // If user is site_manager, only show providers from their site
-  else if (currentUserRole === 'site_manager' && currentUserId) {
+  else if (currentUserRole === ROLE_SITE_MANAGER && currentUserId) {
     const userSite = await prisma.site.findUnique({
       where: { user_id: currentUserId },
     });
@@ -50,34 +81,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
 
   return await prisma.provider.findMany({
     where,
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  module: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      site: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
+    include: PROVIDER_INCLUDE,
     orderBy: { created_at: 'desc' },
   });
 };
@@ -88,34 +92,7 @@ export const getAllProviders = async (siteId = null, currentUserId = null, curre
 export const getProviderById = async (id) => {
   const provider = await prisma.provider.findUnique({
     where: { id },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  module: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      site: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
+    include: PROVIDER_INCLUDE,
   });
 
   if (!provider) {
@@ -131,34 +108,7 @@ export const getProviderById = async (id) => {
 export const getProviderByUserId = async (userId) => {
   return await prisma.provider.findUnique({
     where: { user_id: userId },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  module: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      site: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
+    include: PROVIDER_INCLUDE,
   });
 };
 
@@ -166,211 +116,126 @@ export const getProviderByUserId = async (userId) => {
  * Create a new provider
  */
 export const createProvider = async (name, email, password, phone, siteId = null, speciality = null, is_active = true, createdBy = null) => {
-  // Check if user with email already exists
-  if (email) {
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+  return prisma.$transaction(async (tx) => {
+    // Check if user with email/phone already exists
+    await validateUserUniqueness(tx, { email, phone });
 
-    if (existingUser) {
-      throw new Error('User with this email already exists');
+    // If siteId is provided, verify it exists
+    if (siteId) {
+      const site = await tx.site.findUnique({
+        where: { id: siteId },
+      });
+
+      if (!site) {
+        throw new Error('Site not found');
+      }
     }
-  }
 
-  // Check if user with phone already exists
-  if (phone) {
-    const existingUserByPhone = await prisma.user.findFirst({
-      where: { phone },
-    });
-
-    if (existingUserByPhone) {
-      throw new Error('User with this phone already exists');
-    }
-  }
-
-  // If siteId is provided, verify it exists
-  if (siteId) {
-    const site = await prisma.site.findUnique({
-      where: { id: siteId },
-    });
-
-    if (!site) {
-      throw new Error('Site not found');
-    }
-  }
-
-  // Get provider role
-  const providerRole = await prisma.role.findFirst({
-    where: {
-      name: 'provider',
-      entity_type: AppEntityType.provider,
-      entity_id: null,
-    },
-  });
-
-  if (!providerRole) {
-    throw new Error('Provider role not found');
-  }
-
-  // Hash password
-  const hashedPassword = await argon2.hash(password);
-
-  // Create user with provider role
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashedPassword,
-      phone,
-      role_id: providerRole.id,
-      created_by: createdBy,
-    },
-  });
-
-  // Create provider
-  const provider = await prisma.provider.create({
-    data: {
-      user_id: user.id,
-      site_id: siteId,
-      speciality,
-      is_active,
-      created_by: createdBy,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  module: true,
-                },
-              },
-            },
-          },
-        },
+    // Get provider role
+    const providerRole = await tx.role.findFirst({
+      where: {
+        name: ROLE_PROVIDER,
+        entity_type: AppEntityType.provider,
+        entity_id: null,
       },
-      site: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
-  });
+    });
 
-  return provider;
+    if (!providerRole) {
+      throw new Error('Provider role not found');
+    }
+
+    // Hash password
+    const hashedPassword = await argon2.hash(password);
+
+    // Create user with provider role
+    const user = await tx.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        phone,
+        role_id: providerRole.id,
+        created_by: createdBy,
+      },
+    });
+
+    // Create provider
+    const provider = await tx.provider.create({
+      data: {
+        user_id: user.id,
+        site_id: siteId,
+        speciality,
+        is_active,
+        created_by: createdBy,
+      },
+      include: PROVIDER_INCLUDE,
+    });
+
+    return provider;
+  });
 };
 
 /**
  * Update provider
  */
 export const updateProvider = async (id, data) => {
-  // Check if provider exists
-  const provider = await getProviderById(id);
-
-  // If siteId is being updated, verify it exists
-  if (data.site_id) {
-    const site = await prisma.site.findUnique({
-      where: { id: data.site_id },
-    });
-
-    if (!site) {
-      throw new Error('Site not found');
+  return prisma.$transaction(async (tx) => {
+    // Check if provider exists
+    const provider = await tx.provider.findUnique({ where: { id } });
+    if (!provider) {
+      throw new Error('Provider not found');
     }
-  }
 
-  // Update user details if provided
-  if (data.name || data.email || data.phone) {
-    const userUpdateData = {};
-    if (data.email) {
-      // Check if email is already taken by another user
-      const existingUser = await prisma.user.findUnique({
-        where: { email: data.email },
+    // If siteId is being updated, verify it exists
+    if (data.site_id) {
+      const site = await tx.site.findUnique({
+        where: { id: data.site_id },
       });
-      if (existingUser && existingUser.id !== provider.user_id) {
-        throw new Error('Email already exists');
+
+      if (!site) {
+        throw new Error('Site not found');
       }
-      userUpdateData.email = data.email;
     }
-    if (data.phone !== undefined) {
-      // Check if phone is already taken by another user
-      if (data.phone) {
-        const existingUser = await prisma.user.findFirst({
-          where: { phone: data.phone },
-        });
-        if (existingUser && existingUser.id !== provider.user_id) {
-          throw new Error('Phone already exists');
-        }
-      }
-      userUpdateData.phone = data.phone;
-    }
-    if (data.name) {
-      userUpdateData.name = data.name;
-    }
-    
-    await prisma.user.update({
-      where: { id: provider.user_id },
-      data: userUpdateData,
+
+    // Update user details if provided
+    await updateUserFromSite(tx, provider.user_id, data);
+
+    // Update provider (remove email and phone from data as they're handled above)
+    const { name, email, phone, ...providerData } = data;
+    const updatedProvider = await tx.provider.update({
+      where: { id },
+      data: {
+        ...providerData,
+        updated_at: new Date(),
+      },
+      include: PROVIDER_INCLUDE,
     });
-  }
 
-  // Update provider (remove email and phone from data as they're handled above)
-  const { name, email, phone, ...providerData } = data;
-  const updatedProvider = await prisma.provider.update({
-    where: { id },
-    data: {
-      ...providerData,
-      updated_at: new Date(),
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  module: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      site: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
+    return updatedProvider;
   });
-
-  return updatedProvider;
 };
 
 /**
  * Delete provider
  */
 export const deleteProvider = async (id) => {
-  // Check if provider exists
-  await getProviderById(id);
+  return prisma.$transaction(async (tx) => {
+    // Check if provider exists
+    const provider = await tx.provider.findUnique({ where: { id } });
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
 
-  await prisma.provider.delete({
-    where: { id },
+    // First delete the provider
+    await tx.provider.delete({
+      where: { id },
+    });
+
+    // Then delete the associated user
+    if (provider.user_id) {
+      await tx.user.delete({
+        where: { id: provider.user_id },
+      });
+    }
   });
 };

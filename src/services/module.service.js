@@ -46,17 +46,19 @@ export const getModuleByName = async (name) => {
  * Create a new module
  */
 export const createModule = async (name, description = null) => {
-  // Check if module already exists
-  const existingModule = await getModuleByName(name);
-  if (existingModule) {
-    throw new Error('Module with this name already exists');
-  }
+  return prisma.$transaction(async (tx) => {
+    // Check if module already exists
+    const existingModule = await tx.module.findUnique({ where: { name } });
+    if (existingModule) {
+      throw new Error('Module with this name already exists');
+    }
 
-  return await prisma.module.create({
-    data: {
-      name,
-      description,
-    },
+    return await tx.module.create({
+      data: {
+        name,
+        description,
+      },
+    });
   });
 };
 
@@ -64,22 +66,27 @@ export const createModule = async (name, description = null) => {
  * Update a module
  */
 export const updateModule = async (id, data) => {
-  // Check if module exists
-  await getModuleById(id);
-
-  // If name is being updated, check for duplicates
-  if (data.name) {
-    const existingModule = await getModuleByName(data.name);
-    if (existingModule && existingModule.id !== id) {
-      throw new Error('Module with this name already exists');
+  return prisma.$transaction(async (tx) => {
+    // Check if module exists
+    const module = await tx.module.findUnique({ where: { id } });
+    if (!module) {
+      throw new Error('Module not found');
     }
-  }
 
-  return await prisma.module.update({
-    where: { id },
-    data: {
-      ...data,
-    },
+    // If name is being updated, check for duplicates
+    if (data.name) {
+      const existingModule = await tx.module.findUnique({ where: { name: data.name } });
+      if (existingModule && existingModule.id !== id) {
+        throw new Error('Module with this name already exists');
+      }
+    }
+
+    return await tx.module.update({
+      where: { id },
+      data: {
+        ...data,
+      },
+    });
   });
 };
 
@@ -87,10 +94,15 @@ export const updateModule = async (id, data) => {
  * Delete a module
  */
 export const deleteModule = async (id) => {
-  // Check if module exists
-  await getModuleById(id);
+  return prisma.$transaction(async (tx) => {
+    // Check if module exists
+    const module = await tx.module.findUnique({ where: { id } });
+    if (!module) {
+      throw new Error('Module not found');
+    }
 
-  return await prisma.module.delete({
-    where: { id },
+    return await tx.module.delete({
+      where: { id },
+    });
   });
 };

@@ -4,65 +4,81 @@ import { generateAccessToken, generateRefreshToken } from '../utils/jwt.js';
 
 const prisma = new PrismaClient();
 
+const USER_ROLE_INCLUDE = {
+  role: {
+    include: {
+      permissions: {
+        include: {
+          module: true,
+        },
+      },
+    },
+  },
+};
+
+const USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  role_id: true,
+  created_at: true,
+  updated_at: true,
+  ...USER_ROLE_INCLUDE,
+};
+
+const USER_INCLUDE = {
+  ...USER_ROLE_INCLUDE,
+  organization: true,
+  sponsor: true,
+  site: true,
+  provider: true,
+};
+
 /**
  * Register a new user
  */
 export const registerUser = async (name, email, password, phone = null, createdBy = null) => {
-  // Check if user already exists (by email if provided)
-  if (email) {
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+  return prisma.$transaction(async (tx) => {
+    // Check if user already exists (by email if provided)
+    if (email) {
+      const existingUser = await tx.user.findUnique({
+        where: { email },
+      });
 
-    if (existingUser) {
-      throw new Error('User with this email already exists');
+      if (existingUser) {
+        throw new Error('User with this email already exists');
+      }
     }
-  }
 
-  // Check if user exists by phone if provided
-  if (phone) {
-    const existingUserByPhone = await prisma.user.findFirst({
-      where: { phone },
-    });
+    // Check if user exists by phone if provided
+    if (phone) {
+      const existingUserByPhone = await tx.user.findFirst({
+        where: { phone },
+      });
 
-    if (existingUserByPhone) {
-      throw new Error('User with this phone already exists');
+      if (existingUserByPhone) {
+        throw new Error('User with this phone already exists');
+      }
     }
-  }
 
-  // Hash password with Argon2
-  const hashedPassword = await argon2.hash(password);
+    // Hash password with Argon2
+    const hashedPassword = await argon2.hash(password);
 
-  // Create user
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashedPassword,
-      phone,
-      created_by: createdBy,
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
+    // Create user
+    const user = await tx.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        phone,
+        created_by: createdBy,
       },
-    },
-  });
+      select: USER_SELECT,
+    });
 
-  return user;
+    return user;
+  });
 };
 
 /**
@@ -77,21 +93,7 @@ export const loginUser = async (identifier, password) => {
         { phone: identifier },
       ],
     },
-    include: {
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
-      },
-      organization: true,
-      sponsor: true,
-      site: true,
-      provider: true,
-    },
+    include: USER_INCLUDE,
   });
 
   if (!user) {
@@ -189,28 +191,7 @@ export const loginUser = async (identifier, password) => {
 export const getUserById = async (userId) => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
-      },
-      organization: true,
-      sponsor: true,
-      site: true,
-      provider: true,
-    },
+    select: { ...USER_SELECT, ...USER_INCLUDE },
   });
 
   if (!user) {
@@ -225,28 +206,7 @@ export const getUserById = async (userId) => {
  */
 export const getAllUsers = async () => {
   return await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
-      },
-      organization: true,
-      sponsor: true,
-      site: true,
-      provider: true,
-    },
+    select: { ...USER_SELECT, ...USER_INCLUDE },
     orderBy: { created_at: 'desc' },
   });
 };
@@ -255,115 +215,96 @@ export const getAllUsers = async () => {
  * Update user
  */
 export const updateUser = async (userId, data) => {
-  // Check if user exists
-  await getUserById(userId);
-
-  // If email is being updated, check for duplicates
-  if (data.email) {
-    const existingUser = await prisma.user.findUnique({
-      where: { email: data.email },
-    });
-
-    if (existingUser && existingUser.id !== userId) {
-      throw new Error('User with this email already exists');
+  return prisma.$transaction(async (tx) => {
+    // Check if user exists
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User not found');
     }
-  }
 
-  // If phone is being updated, check for duplicates
-  if (data.phone) {
-    const existingUser = await prisma.user.findFirst({
-      where: { phone: data.phone },
-    });
+    // If email is being updated, check for duplicates
+    if (data.email) {
+      const existingUser = await tx.user.findUnique({
+        where: { email: data.email },
+      });
 
-    if (existingUser && existingUser.id !== userId) {
-      throw new Error('User with this phone already exists');
+      if (existingUser && existingUser.id !== userId) {
+        throw new Error('User with this email already exists');
+      }
     }
-  }
 
-  // Update user
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      ...data,
-      updated_at: new Date(),
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
+    // If phone is being updated, check for duplicates
+    if (data.phone) {
+      const existingUser = await tx.user.findFirst({
+        where: { phone: data.phone },
+      });
+
+      if (existingUser && existingUser.id !== userId) {
+        throw new Error('User with this phone already exists');
+      }
+    }
+
+    // Update user
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: {
+        ...data,
+        updated_at: new Date(),
       },
-    },
-  });
+      select: USER_SELECT,
+    });
 
-  return updatedUser;
+    return updatedUser;
+  });
 };
 
 /**
  * Assign role to user
  */
 export const assignRoleToUser = async (userId, roleId) => {
-  // Check if user exists
-  await getUserById(userId);
+  return prisma.$transaction(async (tx) => {
+    // Check if user exists
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User not found');
+    }
 
-  // Check if role exists
-  const role = await prisma.role.findUnique({
-    where: { id: roleId },
-  });
+    // Check if role exists
+    const role = await tx.role.findUnique({
+      where: { id: roleId },
+    });
 
-  if (!role) {
-    throw new Error('Role not found');
-  }
+    if (!role) {
+      throw new Error('Role not found');
+    }
 
-  // Update user role
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      role_id: roleId,
-      updated_at: new Date(),
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role_id: true,
-      created_at: true,
-      updated_at: true,
-      role: {
-        include: {
-          permissions: {
-            include: {
-              module: true,
-            },
-          },
-        },
+    // Update user role
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: {
+        role_id: roleId,
+        updated_at: new Date(),
       },
-    },
-  });
+      select: USER_SELECT,
+    });
 
-  return updatedUser;
+    return updatedUser;
+  });
 };
 
 /**
  * Delete user
  */
 export const deleteUser = async (userId) => {
-  // Check if user exists
-  await getUserById(userId);
+  return prisma.$transaction(async (tx) => {
+    // Check if user exists
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User not found');
+    }
 
-  await prisma.user.delete({
-    where: { id: userId },
+    await tx.user.delete({
+      where: { id: userId },
+    });
   });
 };

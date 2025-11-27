@@ -9,10 +9,10 @@ const router = express.Router();
 router.use(authenticate);
 
 // Module routes (requires modules permissions or super_admin)
-router.get('/', authorize(['modules:view', 'super_admin']), getAll);
-router.get('/:id', authorize(['modules:view', 'super_admin']), getById);
-router.post('/', authorize(['modules:create', 'super_admin']), create);
-router.put('/:id', authorize(['modules:edit', 'super_admin']), update);
-router.delete('/:id', authorize(['modules:delete', 'super_admin']), remove);
+router.get('/', authorize('modules:view'), getAll);
+router.get('/:id', authorize('modules:view'), getById);
+router.post('/', authorize('modules:create'), create);
+router.put('/:id', authorize('modules:edit'), update);
+router.delete('/:id', authorize('modules:delete'), remove);
 
 export default router;

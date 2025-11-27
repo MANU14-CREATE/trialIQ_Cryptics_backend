@@ -7,6 +7,7 @@ import {
   updateProvider,
   deleteProvider,
 } from '../services/provider.service.js';
+import { ROLE_APP_MANAGER, ROLE_ORGANIZATION_ADMIN, ROLE_PROVIDER, ROLE_SITE_MANAGER, ROLE_SUPER_ADMIN } from '../constants/roles.js';
 
 const prisma = new PrismaClient();
 
@@ -79,11 +80,11 @@ export const getById = async (req, res, next) => {
     }
     
     // Access control: super_admin can access all providers
-    if (userRole === 'super_admin' || userRole === 'app_manager') {
+    if (userRole === ROLE_SUPER_ADMIN || userRole === ROLE_APP_MANAGER) {
       // Allow access
     }
     // organization_admin can only access providers from sites under their organization
-    else if (userRole === 'organization_admin' && userId) {
+    else if (userRole === ROLE_ORGANIZATION_ADMIN && userId) {
       const userOrganization = await prisma.organization.findUnique({
         where: { user_id: userId },
         include: {
@@ -111,7 +112,7 @@ export const getById = async (req, res, next) => {
       }
     }
     // site_manager can only access providers from their site
-    else if (userRole === 'site_manager' && userId) {
+    else if (userRole === ROLE_SITE_MANAGER && userId) {
       const userSite = await prisma.site.findUnique({
         where: { user_id: userId },
       });
@@ -125,7 +126,7 @@ export const getById = async (req, res, next) => {
       }
     }
     // provider can only access their own provider record
-    else if (userRole === 'provider' && userId) {
+    else if (userRole === ROLE_PROVIDER && userId) {
       if (provider.user_id !== userId) {
         return res.status(403).json({
           success: false,

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
 import {
   getAllSites,
   getSiteById,
@@ -7,8 +6,7 @@ import {
   updateSite,
   deleteSite,
 } from '../services/site.service.js';
-
-const prisma = new PrismaClient();
+import { applyPolicy, authorizeSiteAction } from '../policies/site.policy.js';
 
 // Validation schemas
 const createSiteSchema = z.object({
@@ -42,19 +40,8 @@ const updateSiteSchema = z.object({
 export const getAll = async (req, res, next) => {
   try {
     const { organization_id } = req.query;
-    const userId = req.user?.userId;
-    
-    // Get current user's role
-    let userRole = null;
-    if (userId) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: userId },
-        include: { role: true },
-      });
-      userRole = dbUser?.role?.name || null;
-    }
-    
-    const sites = await getAllSites(organization_id || null, userId, userRole);
+    const allSites = await getAllSites(organization_id || null);
+    const sites = await applyPolicy(req.user, allSites);
 
     res.json({
       success: true,
@@ -73,49 +60,10 @@ export const getAll = async (req, res, next) => {
 export const getById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const userId = req.user?.userId;
     const site = await getSiteById(id);
-    
-    // Get current user's role
-    let userRole = null;
-    if (userId) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: userId },
-        include: { role: true },
-      });
-      userRole = dbUser?.role?.name || null;
-    }
-    
-    // Access control: super_admin can access all sites
-    if (userRole === 'super_admin' || userRole === 'app_manager') {
-      // Allow access
-    }
-    // organization_admin can only access sites under their organization
-    else if (userRole === 'organization_admin' && userId) {
-      const userOrganization = await prisma.organization.findUnique({
-        where: { user_id: userId },
-      });
-      if (!userOrganization || site.organization_id !== userOrganization.id) {
-        return res.status(403).json({
-          success: false,
-          error: {
-            message: 'Forbidden: insufficient permissions',
-          },
-        });
-      }
-    }
-    // site_manager can only access their own site
-    else if (userRole === 'site_manager' && userId) {
-      if (site.user_id !== userId) {
-        return res.status(403).json({
-          success: false,
-          error: {
-            message: 'Forbidden: insufficient permissions',
-          },
-        });
-      }
-    }
 
+    await authorizeSiteAction(req.user, site);
+    
     res.json({
       success: true,
       data: {
@@ -123,6 +71,12 @@ export const getById = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (error.message === 'Site not found') {
       return res.status(404).json({
         success: false,
@@ -143,6 +97,15 @@ export const create = async (req, res, next) => {
     const validatedData = createSiteSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
+    const { organizationId } = await authorizeSiteAction(req.user);
+    if (validatedData.organization_id && validatedData.organization_id !== organizationId) {
+        return res.status(403).json({
+            success: false,
+            error: { message: 'Forbidden: You can only create sites for your own organization.' },
+        });
+    }
+    validatedData.organization_id = organizationId;
+
     const site = await createSite(validatedData, createdBy);
 
     res.status(201).json({
@@ -161,6 +124,12 @@ export const create = async (req, res, next) => {
           details: error.errors,
         },
       });
+    }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
     }
     if (
       error.message === 'User with this email already exists' ||
@@ -187,6 +156,9 @@ export const update = async (req, res, next) => {
     const { id } = req.params;
     const validatedData = updateSiteSchema.parse(req.body);
 
+    const siteToUpdate = await getSiteById(id);
+    await authorizeSiteAction(req.user, siteToUpdate);
+
     const site = await updateSite(id, validatedData);
 
     res.json({
@@ -205,6 +177,12 @@ export const update = async (req, res, next) => {
           details: error.errors,
         },
       });
+    }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
     }
     if (error.message === 'Site not found' || error.message === 'Organization not found') {
       return res.status(404).json({
@@ -232,6 +210,10 @@ export const update = async (req, res, next) => {
 export const remove = async (req, res, next) => {
   try {
     const { id } = req.params;
+    
+    const siteToDelete = await getSiteById(id);
+    await authorizeSiteAction(req.user, siteToDelete);
+
     await deleteSite(id);
 
     res.json({
@@ -239,6 +221,12 @@ export const remove = async (req, res, next) => {
       message: 'Site deleted successfully',
     });
   } catch (error) {
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (error.message === 'Site not found') {
       return res.status(404).json({
         success: false,
@@ -250,4 +238,3 @@ export const remove = async (req, res, next) => {
     next(error);
   }
 };
-

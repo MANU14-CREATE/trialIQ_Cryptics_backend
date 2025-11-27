@@ -6,6 +6,7 @@ import {
   updateOrganization,
   deleteOrganization,
 } from '../services/organization.service.js';
+import { authorizeAdminOnly } from '../policies/admin.policy.js';
 
 // Validation schemas
 const createOrganizationSchema = z.object({
@@ -23,6 +24,7 @@ const createOrganizationSchema = z.object({
 
 const updateOrganizationSchema = z.object({
   name: z.string().min(1, 'Name is required').optional(),
+  email: z.string().email('Invalid email format').optional(),
   phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
@@ -82,6 +84,7 @@ export const getById = async (req, res, next) => {
  */
 export const create = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const validatedData = createOrganizationSchema.parse(req.body);
     const createdBy = req.user?.userId || null;
 
@@ -104,6 +107,12 @@ export const create = async (req, res, next) => {
         },
       });
     }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (
       error.message === 'User with this email already exists' ||
       error.message === 'User with this phone already exists' ||
@@ -125,6 +134,7 @@ export const create = async (req, res, next) => {
  */
 export const update = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const { id } = req.params;
     const validatedData = updateOrganizationSchema.parse(req.body);
 
@@ -147,6 +157,12 @@ export const update = async (req, res, next) => {
         },
       });
     }
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (
       error.message === 'User with this email already exists' ||
       error.message === 'User with this phone already exists' ||
@@ -168,6 +184,7 @@ export const update = async (req, res, next) => {
  */
 export const remove = async (req, res, next) => {
   try {
+    await authorizeAdminOnly(req.user);
     const { id } = req.params;
     await deleteOrganization(id);
 
@@ -176,6 +193,12 @@ export const remove = async (req, res, next) => {
       message: 'Organization deleted successfully',
     });
   } catch (error) {
+    if (error.message.startsWith('Forbidden:')) {
+        return res.status(403).json({
+            success: false,
+            error: { message: error.message },
+        });
+    }
     if (error.message === 'Organization not found') {
       return res.status(404).json({
         success: false,
@@ -187,4 +210,5 @@ export const remove = async (req, res, next) => {
     next(error);
   }
 };
+
 
