@@ -11,6 +11,7 @@ import providerPolicy from '../policies/provider.policy.js';
 
 // Validation schemas
 const createProviderSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
@@ -20,6 +21,7 @@ const createProviderSchema = z.object({
 });
 
 const updateProviderSchema = z.object({
+  name: z.string().min(1, 'Name is required').optional(),
   email: z.string().email('Invalid email format').optional(),
   password: z.string().min(8, 'Password must be at least 8 characters').optional(),
   phone: z.string().optional().nullable(),
@@ -64,22 +66,13 @@ export const getById = catchAsync(async (req, res, next) => {
  */
 export const create = catchAsync(async (req, res, next) => {
   const validatedData = createProviderSchema.parse(req.body);
-  const createdBy = req.user.id;
 
   const canCreate = await providerPolicy.can(req.user, 'create');
   if (!canCreate) {
     throw new Error('Forbidden: insufficient permissions');
   }
 
-  const provider = await createProvider(
-    validatedData.email,
-    validatedData.password,
-    validatedData.phone || null,
-    validatedData.site_id || null,
-    validatedData.speciality || null,
-    validatedData.is_active,
-    createdBy
-  );
+  const provider = await createProvider(validatedData, req.user);
 
   res.status(201).json({
     success: true,

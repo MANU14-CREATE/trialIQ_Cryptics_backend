@@ -128,16 +128,17 @@ export const getProviderByUserId = async (userId) => {
 /**
  * Create a new provider
  */
-export const createProvider = async (name, email, password, phone, siteId = null, speciality = null, is_active = true, createdBy = null) => {
+export const createProvider = async (data, user) => {
   return prisma.$transaction(async (tx) => {
+    const createdBy = user.userId;
+    const { name, email, password, phone, site_id, speciality, is_active } = data;
+
     // Check if user with email/phone already exists
     await validateUserUniqueness(tx, { email, phone });
 
     // If siteId is provided, verify it exists
-    if (siteId) {
-      const site = await tx.site.findUnique({
-        where: { id: siteId },
-      });
+    if (site_id) {
+      const site = await tx.site.findUnique({ where: { id: site_id } });
 
       if (!site) {
         throw new Error('Site not found');
@@ -176,7 +177,7 @@ export const createProvider = async (name, email, password, phone, siteId = null
     const provider = await tx.provider.create({
       data: {
         user_id: user.id,
-        site_id: siteId,
+        site_id,
         speciality,
         is_active,
         created_by: createdBy,

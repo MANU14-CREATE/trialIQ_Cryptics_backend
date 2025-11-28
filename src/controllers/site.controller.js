@@ -11,6 +11,7 @@ import sitePolicy from '../policies/site.policy.js';
 
 // Validation schemas
 const createSiteSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().optional().nullable(),
@@ -24,6 +25,7 @@ const createSiteSchema = z.object({
 });
 
 const updateSiteSchema = z.object({
+  name: z.string().min(1, 'Name is required').optional(),
   email: z.string().email('Invalid email format').optional(),
   password: z.string().min(8, 'Password must be at least 8 characters').optional(),
   phone: z.string().optional().nullable(),
