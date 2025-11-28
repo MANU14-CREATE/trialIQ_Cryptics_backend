@@ -27,32 +27,6 @@ const TRIAL_INCLUDE = {
 };
 
 /**
- * Create a new trial
- * @param {object} trialData
- * @param {object} user
- * @returns {Promise<object>}
- */
-export const createTrial = async (trialData, user) => {
-  return prisma.$transaction(async (tx) => {
-    const { name, description, start_date, end_date, status } = trialData;
-    const creatorId = user.userId;
-
-    const trial = await tx.trial.create({
-      data: {
-        name,
-        description,
-        start_date,
-        end_date,
-        status,
-        created_by: creatorId,
-      },
-    });
-
-    return trial;
-  });
-};
-
-/**
  * Get all trials
  * @returns {Promise<object[]>}
  */
@@ -157,6 +131,33 @@ export const getTrialById = async (trialId) => {
   }
 
   return trial;
+};
+
+/**
+ * Create a new trial
+ * @param {object} trialData
+ * @param {object} user
+ * @returns {Promise<object>}
+ */
+export const createTrial = async (trialData, user) => {
+  return prisma.$transaction(async (tx) => {
+    const { nct_id, name, description, start_date, end_date, status } = trialData;
+    const creatorId = user.userId;
+
+    const trial = await tx.trial.create({
+      data: {
+        nct_id,
+        name,
+        description,
+        start_date,
+        end_date,
+        status,
+        created_by: creatorId,
+      },
+    });
+
+    return trial;
+  });
 };
 
 /**

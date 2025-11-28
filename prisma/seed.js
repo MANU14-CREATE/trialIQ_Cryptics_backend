@@ -346,6 +346,7 @@ async function main() {
   if (sponsorForTrials && siteForTrials) {
     const trialsToSeed = [
       {
+        nct_id: 'NCT00000001', // <-- Added mandatory nct_id field
         name: 'Trial 1',
         description: 'This is the first trial',
         start_date: new Date(),
@@ -354,6 +355,7 @@ async function main() {
         created_by: createdUsers['admin@test.com'].id,
       },
       {
+        nct_id: 'NCT00000002', // <-- Added mandatory nct_id field
         name: 'Trial 2',
         description: 'This is the second trial',
         start_date: new Date(),
@@ -364,7 +366,7 @@ async function main() {
     ];
 
     for (const trialData of trialsToSeed) {
-      let trial = await prisma.trial.findFirst({ where: { name: trialData.name } });
+      let trial = await prisma.trial.findFirst({ where: { nct_id: trialData.nct_id } }); // Search by nct_id
       if (!trial) {
         trial = await prisma.trial.create({ data: trialData });
         console.log(`  ✅ Created trial: ${trial.name}`);
@@ -393,7 +395,7 @@ async function main() {
         console.log(`  ✅ Assigned site ${siteForTrials.id} to trial ${trial.id}`);
 
       } else {
-        console.log(`  ⏭️  Trial ${trialData.name} already exists, skipping...`);
+        console.log(`  ⏭️  Trial with nct_id ${trialData.nct_id} already exists, skipping...`);
       }
     }
   } else {

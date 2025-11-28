@@ -2287,6 +2287,7 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "nct_id": "NCT01234567", // required
   "name": "New Trial",
   "description": "This is a new trial",
   "start_date": "2024-01-01",
@@ -2296,6 +2297,7 @@ Content-Type: application/json
 ```
 
 **Note:**
+- `nct_id` is required.
 - `name` is required.
 - `status` can be `Active`, `Completed`, or `Paused`.
 
@@ -2307,6 +2309,7 @@ Content-Type: application/json
   "data": {
     "trial": {
       "id": "uuid",
+      "nct_id": "NCT01234567",
       "name": "New Trial",
       "description": "This is a new trial",
       "start_date": "2024-01-01T00:00:00.000Z",
@@ -2339,6 +2342,7 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "nct_id": "NCT01234567", // optional
   "name": "Updated Trial Name",
   "status": "Completed"
 }

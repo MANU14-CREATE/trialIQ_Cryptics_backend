@@ -127,6 +127,7 @@ CREATE TABLE "SponsorDocument" (
 -- CreateTable
 CREATE TABLE "Trial" (
     "id" UUID NOT NULL,
+    "nct_id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
     "start_date" TIMESTAMP(3),

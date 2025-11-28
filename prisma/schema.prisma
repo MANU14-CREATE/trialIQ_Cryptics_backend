@@ -208,6 +208,7 @@ model SponsorDocument {
 // ----------------------------------------------------
 model Trial {
   id          String        @id @default(uuid()) @db.Uuid
+  nct_id      String
   name        String
   description String?
   start_date  DateTime?

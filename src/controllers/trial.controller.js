@@ -13,6 +13,7 @@ import trialPolicy from '../policies/trial.policy.js';
 
 // Validation schemas
 const createTrialSchema = z.object({
+  nct_id: z.string(),
   name: z.string(),
   description: z.string().optional().nullable(),
   start_date: z.string().datetime().optional().nullable(),
@@ -21,6 +22,7 @@ const createTrialSchema = z.object({
 });
 
 const updateTrialSchema = z.object({
+  nct_id: z.string().optional(),
   name: z.string().optional(),
   description: z.string().optional().nullable(),
   start_date: z.string().datetime().optional().nullable(),

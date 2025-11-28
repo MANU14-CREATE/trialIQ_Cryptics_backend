@@ -2143,7 +2143,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"New Trial\",\n  \"description\": \"This is a new trial\",\n  \"start_date\": \"2024-01-01T00:00:00.000Z\",\n  \"end_date\": \"2025-01-01T00:00:00.000Z\",\n  \"status\": \"Active\"\n}"
+							"raw": "{\n  \"nct_id\": \"NCT01234567\",\n  \"name\": \"New Trial\",\n  \"description\": \"This is a new trial\",\n  \"start_date\": \"2024-01-01T00:00:00.000Z\",\n  \"end_date\": \"2025-01-01T00:00:00.000Z\",\n  \"status\": \"Active\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/trials",
@@ -2155,7 +2155,7 @@
 								"trials"
 							]
 						},
-						"description": "Create a new trial. Permission: trials:create or super_admin"
+						"description": "Create a new trial. nct_id is required. Permission: trials:create or super_admin"
 					},
 					"response": []
 				},
@@ -2176,7 +2176,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"Updated Trial Name\",\n  \"status\": \"Completed\"\n}"
+							"raw": "{\n  \"nct_id\": \"NCT01234567\",\n  \"name\": \"Updated Trial Name\",\n  \"status\": \"Completed\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/trials/:id",
@@ -2196,7 +2196,7 @@
 								}
 							]
 						},
-						"description": "Update a trial's information. All fields are optional. Permission: trials:edit or super_admin"
+						"description": "Update a trial's information. nct_id is optional. Permission: trials:edit or super_admin"
 					},
 					"response": []
 				},
