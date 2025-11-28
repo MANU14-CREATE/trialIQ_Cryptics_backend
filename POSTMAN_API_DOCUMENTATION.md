@@ -1228,39 +1228,6 @@ Authorization: Bearer <access_token>
 
 ---
 
-#### PUT `/api/organizations/:organizationId/documents/:id`
-
-Update a document's details.
-
-**Headers:**
-```
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Permission:** `organizations:edit` or `super_admin`
-
-**Body (JSON):**
-```json
-{
-  "document_name": "Updated Document Name",
-  "document_tags": "new, tags"
-}
-```
-
-**Note:** All fields are optional.
-
-**Success Response (200):**
-```json
-{
-  "id": "uuid",
-  "organization_id": "uuid",
-  "document_name": "Updated Document Name",
-  "document_tags": "new, tags"
-}
-```
-
----
 
 #### DELETE `/api/organizations/:organizationId/documents/:id`
 
@@ -1369,6 +1336,7 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "name": "Sponsor Name",
   "email": "sponsor@example.com",
   "password": "password123",
   "phone": "+1234567890",
@@ -1377,7 +1345,7 @@ Content-Type: application/json
 }
 ```
 
-**Note:** `phone`, `address`, and `is_active` are optional. The system will create a user with `sponsor_admin` role automatically.
+**Note:** `name`, `email`, and `password` are required. All other fields are optional.
 
 **Success Response (201):**
 ```json
@@ -1393,11 +1361,9 @@ Content-Type: application/json
         "email": "sponsor@example.com",
         "phone": "+1234567890",
         "role": {
-          "name": "sponsor_admin",
-          ...
+          "name": "sponsor_admin"
         }
-      },
-      ...
+      }
     }
   }
 }
@@ -1407,7 +1373,7 @@ Content-Type: application/json
 
 ### Update Sponsor
 
-#### PATCH `/api/sponsors/:id`
+#### PUT `/api/sponsors/:id`
 
 Update a sponsor's details.
 
@@ -1422,6 +1388,7 @@ Content-Type: application/json
 **Body (JSON):**
 ```json
 {
+  "name": "Updated Sponsor Name",
   "address": "456 Updated Street",
   "is_active": false
 }
@@ -1554,40 +1521,6 @@ Authorization: Bearer <access_token>
   "document_url": "uploads/document-167... .pdf",
   "created_at": "2024-01-01T00:00:00.000Z",
   "updated_at": "2024-01-01T00:00:00.000Z"
-}
-```
-
----
-
-#### PUT `/api/sponsors/:sponsorId/documents/:id`
-
-Update a document's details.
-
-**Headers:**
-```
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Permission:** `sponsors:edit` or `super_admin`
-
-**Body (JSON):**
-```json
-{
-  "document_name": "Updated Document Name",
-  "document_tags": "new, tags"
-}
-```
-
-**Note:** All fields are optional.
-
-**Success Response (200):**
-```json
-{
-  "id": "uuid",
-  "sponsor_id": "uuid",
-  "document_name": "Updated Document Name",
-  "document_tags": "new, tags"
 }
 ```
 

@@ -21,7 +21,6 @@ router.post(
 );
 router.get('/', authenticate, sponsorDocumentController.getDocumentsBySponsor);
 router.get('/:id', authenticate, sponsorDocumentController.getDocumentById);
-router.put('/:id', authenticate, sponsorDocumentController.updateDocument);
 router.delete('/:id', authenticate, sponsorDocumentController.deleteDocument);
 
 export default router;

@@ -18,7 +18,7 @@ router.use(authenticate);
 router.get('/', authorize('sponsors:view'), getAll);
 router.get('/:id', authorize('sponsors:view'), getById);
 router.post('/', authorize('sponsors:create'), create);
-router.patch('/:id', authorize('sponsors:edit'), update);
+router.put('/:id', authorize('sponsors:edit'), update);
 router.delete('/:id', authorize('sponsors:delete'), remove);
 
 export default router;

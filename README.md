@@ -365,18 +365,20 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   - **Note:** Creates a user with `sponsor_admin` role automatically
   ```json
   {
+    "name": "Sponsor Name", // required
     "email": "sponsor@example.com",
     "password": "password123",
-    "phone": "+1234567890",  // optional
+    "phone": "+1234567890"  // optional
     "address": "123 Sponsor St", // optional
     "is_active": true // optional
   }
   ```
 
-- `PATCH /api/sponsors/:id` - Update a sponsor
+- `PUT /api/sponsors/:id` - Update a sponsor
   - **Permission:** `sponsors:edit` or `super_admin`
   ```json
   {
+    "name": "Updated Sponsor Name", // optional
     "address": "456 Updated Street",
     "is_active": false
   }
@@ -395,9 +397,6 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
 
 - `GET /api/sponsors/:sponsorId/documents/:id` - Get a specific document by ID
     - **Permission:** `sponsors:view` or `super_admin`
-
-- `PUT /api/sponsors/:sponsorId/documents/:id` - Update a document's details
-    - **Permission:** `sponsors:edit` or `super_admin`
 
 - `DELETE /api/sponsors/:sponsorId/documents/:id` - Delete a document
     - **Permission:** `sponsors:delete` or `super_admin`
@@ -465,7 +464,7 @@ All protected routes require authentication via `Authorization: Bearer <accessTo
   {
     "email": "newemail@example.com",  // optional
     "phone": "+1234567890",  // optional
-    "site_id": "uuid",  // optional
+    "site_id": "uuid"  // optional
     "speciality": "Neurology", // optional
     "is_active": false // optional
   }

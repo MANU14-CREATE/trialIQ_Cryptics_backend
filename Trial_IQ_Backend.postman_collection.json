@@ -1202,52 +1202,6 @@
 							"response": []
 						},
 						{
-							"name": "Update Document",
-							"request": {
-								"method": "PUT",
-								"header": [
-									{
-										"key": "Authorization",
-										"value": "Bearer {{access_token}}",
-										"type": "text"
-									},
-									{
-										"key": "Content-Type",
-										"value": "application/json"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\n  \"document_name\": \"Updated Document Name\",\n  \"document_tags\": \"new, tags\"\n}"
-								},
-								"url": {
-									"raw": "{{base_url}}/api/organizations/:organizationId/documents/:id",
-									"host": [
-										"{{base_url}}"
-									],
-									"path": [
-										"api",
-										"organizations",
-										":organizationId",
-										"documents",
-										":id"
-									],
-									"variable": [
-										{
-											"key": "organizationId",
-											"value": "uuid"
-										},
-										{
-											"key": "id",
-											"value": "uuid"
-										}
-									]
-								},
-								"description": "Update a document's details."
-							},
-							"response": []
-						},
-						{
 							"name": "Delete Document",
 							"request": {
 								"method": "DELETE",
@@ -1367,7 +1321,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"email\": \"sponsor@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
+							"raw": "{\n  \"name\": \"sponsor name\", \n  \"email\": \"sponsor@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+1234567890\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/sponsors",
@@ -1540,52 +1494,6 @@
 									]
 								},
 								"description": "Upload a new document for a sponsor."
-							},
-							"response": []
-						},
-						{
-							"name": "Update Document",
-							"request": {
-								"method": "PUT",
-								"header": [
-									{
-										"key": "Authorization",
-										"value": "Bearer {{access_token}}",
-										"type": "text"
-									},
-									{
-										"key": "Content-Type",
-										"value": "application/json"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\n  \"document_name\": \"Updated Document Name\",\n  \"document_tags\": \"new, tags\"\n}"
-								},
-								"url": {
-									"raw": "{{base_url}}/api/sponsors/:sponsorId/documents/:id",
-									"host": [
-										"{{base_url}}"
-									],
-									"path": [
-										"api",
-										"sponsors",
-										":sponsorId",
-										"documents",
-										":id"
-									],
-									"variable": [
-										{
-											"key": "sponsorId",
-											"value": "uuid"
-										},
-										{
-											"key": "id",
-											"value": "uuid"
-										}
-									]
-								},
-								"description": "Update a document's details."
 							},
 							"response": []
 						},

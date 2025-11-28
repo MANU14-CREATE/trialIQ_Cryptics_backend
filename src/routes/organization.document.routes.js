@@ -21,7 +21,6 @@ router.post(
 );
 router.get('/', authenticate, organizationDocumentController.getDocumentsByOrganization);
 router.get('/:id', authenticate, organizationDocumentController.getDocumentById);
-router.put('/:id', authenticate, organizationDocumentController.updateDocument);
 router.delete('/:id', authenticate, organizationDocumentController.deleteDocument);
 
 export default router;

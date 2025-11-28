@@ -96,26 +96,6 @@ const getDocumentById = async (id) => {
   return document;
 };
 
-const updateDocument = async (id, documentData) => {
-  return prisma.$transaction(async (tx) => {
-    const { document_name, document_tags } = documentData;
-
-    const existingDocument = await tx.organizationDocument.findUnique({ where: { id } });
-    if (!existingDocument) {
-      throw new Error('Document not found');
-    }
-
-    const document = await tx.organizationDocument.update({
-      where: { id },
-      data: {
-        document_name,
-        document_tags,
-      },
-    });
-    return document;
-  });
-};
-
 const deleteDocument = async (id) => {
   return prisma.$transaction(async (tx) => {
     const document = await tx.organizationDocument.findUnique({
@@ -146,6 +126,5 @@ export default {
   createDocument,
   getDocumentsByOrganization,
   getDocumentById,
-  updateDocument,
   deleteDocument,
 };
