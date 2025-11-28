@@ -1,7 +1,7 @@
 import { PrismaClient, AppEntityType } from '@prisma/client';
 import argon2 from 'argon2';
-import { validateUserUniqueness, updateUserFromSite } from './user.service.js';
-import { ROLE_SITE_MANAGER } from '../constants/roles.js';
+import { validateUserUniqueness, updateUserFromSite, getCurrentUserRole } from './user.service.js';
+import { ROLE_SITE_MANAGER, SYSTEM_ROLES, ROLE_ORGANIZATION_ADMIN } from '../constants/roles.js';
 
 const prisma = new PrismaClient();
 
@@ -38,11 +38,34 @@ const SITE_INCLUDE = {
  * Get all sites
  * @param {string} organizationId - Optional organization ID filter
  */
-export const getAllSites = async (organizationId = null) => {
+export const getAllSites = async (user, organizationId = null) => {
   const where = {};
-  
-  if (organizationId) {
-    where.organization_id = organizationId;
+  const userRole = await getCurrentUserRole(user.userId);
+
+  if (SYSTEM_ROLES.includes(userRole.name)) {
+    // System roles can see all sites, optionally filtered by organizationId
+    if (organizationId) {
+      where.organization_id = organizationId;
+    }
+  } else {
+    let accessibleOrgId = null;
+    if (userRole.name === ROLE_ORGANIZATION_ADMIN) {
+      const org = await prisma.organization.findUnique({ where: { user_id: user.userId } });
+      accessibleOrgId = org?.id;
+    } else if (userRole.entity_type === AppEntityType.organization && userRole.entity_id) {
+      accessibleOrgId = userRole.entity_id;
+    }
+
+    if (!accessibleOrgId) {
+      // If user is not a system admin and not associated with an organization, they can't see any sites.
+      return [];
+    }
+
+    // If they request a specific org, it must be their own.
+    if (organizationId && organizationId !== accessibleOrgId) {
+      return [];
+    }
+    where.organization_id = accessibleOrgId;
   }
 
   return await prisma.site.findMany({
@@ -81,14 +104,13 @@ export const getSiteByUserId = async (userId) => {
 /**
  * Create a new site
  */
-export const createSite = async (data, createdBy = null) => {
+export const createSite = async (data, user) => {
   return prisma.$transaction(async (tx) => {
     const {
       name,
       email,
       password,
       phone,
-      organization_id,
       address,
       contact_person_name,
       contact_person_phone,
@@ -96,15 +118,36 @@ export const createSite = async (data, createdBy = null) => {
       contact_person_location,
       is_active,
     } = data;
+    let { organization_id } = data;
+    const createdBy = user.userId;
+    const userRole = await getCurrentUserRole(createdBy, tx);
+
+    if (!userRole) {
+      throw new Error('Forbidden: You do not have a role assigned.');
+    }
+
+    if (!SYSTEM_ROLES.includes(userRole.name)) {
+      let userOrganizationId;
+      if (userRole.name === ROLE_ORGANIZATION_ADMIN) {
+        const organization = await tx.organization.findUnique({ where: { user_id: createdBy } });
+        userOrganizationId = organization?.id;
+      } else if (userRole.entity_type === AppEntityType.organization && userRole.entity_id) {
+        userOrganizationId = userRole.entity_id;
+      }
+
+      if (!userOrganizationId) {
+        throw new Error('Forbidden: You are not associated with an organization to create a site for.');
+      }
+      // Force site to be created under the user's organization
+      organization_id = userOrganizationId;
+    }
 
     await validateUserUniqueness(tx, { email, phone });
 
-    // If organizationId is provided, verify it exists
     if (organization_id) {
       const organization = await tx.organization.findUnique({
         where: { id: organization_id },
       });
-
       if (!organization) {
         throw new Error('Organization not found');
       }
@@ -183,8 +226,8 @@ export const updateSite = async (id, data) => {
     // Update user details if provided
     await updateUserFromSite(tx, site.user_id, data);
 
-    // Update site (remove email and phone from data as they're handled above)
-    const { name, email, phone, ...siteData } = data;
+    // Update site (remove email, phone and password from data as they're handled above)
+    const { name, email, phone, password, ...siteData } = data;
     const updatedSite = await tx.site.update({
       where: { id },
       data: {

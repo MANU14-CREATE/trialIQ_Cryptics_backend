@@ -276,7 +276,7 @@ export const getUserById = async (userId, currentUserId) => {
  */
 export const updateUser = async (userId, updateData, currentUserId) => {
   return prisma.$transaction(async (tx) => {
-    const { name, email, phone, role_id } = updateData;
+    const { name, email, phone, role_id, password } = updateData;
 
     // Check if current user can access this user
     const canAccess = await canAccessUser(userId, currentUserId);
@@ -310,16 +310,22 @@ export const updateUser = async (userId, updateData, currentUserId) => {
 
     await validateUserUniqueness(tx, { email, phone, userIdToIgnore: userId });
 
-    // Update user
-    const updatedUser = await tx.user.update({
-      where: { id: userId },
-      data: {
+    const dataToUpdate = {
         ...(name !== undefined && { name }),
         ...(email !== undefined && { email }),
         ...(phone !== undefined && { phone }),
         ...(role_id !== undefined && { role_id }),
         updated_at: new Date(),
-      },
+    };
+
+    if (password) {
+        dataToUpdate.password = await argon2.hash(password);
+    }
+
+    // Update user
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: dataToUpdate,
       select: USER_SELECT,
     });
 
@@ -355,7 +361,7 @@ export const deleteUser = async (userId, currentUserId) => {
 };
 
 export const updateUserFromSite = async (tx, userId, data) => {
-    const { name, email, phone } = data;
+    const { name, email, phone, password } = data;
 
     await validateUserUniqueness(tx, { email, phone, userIdToIgnore: userId });
 
@@ -368,6 +374,9 @@ export const updateUserFromSite = async (tx, userId, data) => {
     }
     if (name) {
         userUpdateData.name = name;
+    }
+    if (password) {
+        userUpdateData.password = await argon2.hash(password);
     }
 
     if (Object.keys(userUpdateData).length > 0) {

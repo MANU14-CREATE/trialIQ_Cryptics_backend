@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { SYSTEM_ROLES } from '../constants/roles.js';
+import { getCurrentUserRole } from './user.service.js';
 
 const prisma = new PrismaClient();
 
@@ -20,19 +22,20 @@ const ROLE_INCLUDE = {
 /**
  * Get all roles with their permissions
  */
-export const getAllRoles = async (entityType = null, entityId = null, currentUser = null, currentUserRole = null) => {
+export const getAllRoles = async (entityType = null, entityId = null, user = null) => {
   const where = {};
-  
+  const userRole = await getCurrentUserRole(user.userId);
+
   if (entityType !== null) {
     where.entity_type = entityType;
   }
-  
+
   if (entityId !== null) {
     where.entity_id = entityId;
   }
-  // Only show all if super_admin/app_manager; else only roles created by currentUser
-  if (currentUserRole !== 'super_admin' && currentUserRole !== 'app_manager') {
-    where.entity_id = currentUser;
+  // Non-system-admins can only see roles with there entity Id.
+  if (user && userRole && !SYSTEM_ROLES.includes(userRole.name)) {
+    where.entity_id = user.userId;
   }
 
   return await prisma.role.findMany({

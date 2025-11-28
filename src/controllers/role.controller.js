@@ -7,7 +7,8 @@ import {
   updateRolePermissions,
   deleteRole,
 } from '../services/role.service.js';
-import { PrismaClient } from '@prisma/client';
+import { catchAsync } from '../middleware/errorHandler.js';
+import rolePolicy from '../policies/role.policy.js';
 
 // Validation schemas
 const createRoleSchema = z.object({
@@ -45,201 +46,122 @@ const updateRolePermissionsSchema = z.object({
   ),
 });
 
-const prisma = new PrismaClient();
-
-// helper: get current user's role name
-async function getCurrentUserRole(userId) {
-  if (!userId) return null;
-  const dbUser = await prisma.user.findUnique({ where: { id: userId }, include: { role: true } });
-  return dbUser?.role?.name || null;
-}
-
 /**
  * Get all roles
  */
-export const getAll = async (req, res, next) => {
-  try {
-    const { entity_type, entity_id } = req.query;
-    const userId = req.user?.userId;
-    // Fetch user's "master" role name
-    let userRole = null;
-    if (userId) {
-      const dbUser = await prisma.user.findUnique({ where: { id: userId }, include: { role: true } });
-      userRole = dbUser?.role?.name || null;
-    }
-    const roles = await getAllRoles(
-      entity_type || null,
-      entity_id || null,
-      userId,
-      userRole
-    );
-    res.status(200).json({
-      success: true,
-      data: { roles },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+export const getAll = catchAsync(async (req, res, next) => {
+  const { entity_type, entity_id } = req.query;
+  const roles = await getAllRoles(entity_type || null, entity_id || null, req.user);
+  
+  res.status(200).json({
+    success: true,
+    data: { roles },
+  });
+});
 
 /**
  * Get role by ID
  */
-export const getById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user?.userId;
-    const userRole = await getCurrentUserRole(userId);
-    const role = await getRoleById(id);
+export const getById = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const role = await getRoleById(id);
 
-    if (userRole !== 'super_admin' && userRole !== 'app_manager' && role.created_by !== userId) {
-      return res.status(403).json({ success: false, error: { message: 'Forbidden: insufficient permissions' } });
-    }
-    res.status(200).json({ success: true, data: { role } });
-  } catch (error) {
-    if (error.message === 'Role not found') {
-      return res.status(404).json({ success: false, error: { message: error.message } });
-    }
-    next(error);
+  const canView = await rolePolicy.can(req.user, 'show', role);
+  if (!canView) {
+    throw new Error('Forbidden: You do not have permission to view this role.');
   }
-};
+
+  res.status(200).json({ success: true, data: { role } });
+});
 
 /**
  * Create a new role
  */
-export const create = async (req, res, next) => {
-  try {
-    const validatedData = createRoleSchema.parse(req.body);
-    const createdBy = req.user?.userId || null;
+export const create = catchAsync(async (req, res, next) => {
+  const validatedData = createRoleSchema.parse(req.body);
+  const createdBy = req.user?.userId || null;
 
-    const role = await createRole(
-      validatedData.name,
-      validatedData.description,
-      validatedData.entity_type,
-      validatedData.entity_id,
-      createdBy
-    );
+  const canCreate = await rolePolicy.can(req.user, 'create');
+  if (!canCreate) {
+    throw new Error('Forbidden: You do not have permission to create roles.');
+  }
 
-    // If permissions are provided, update them
-    if (validatedData.permissions && validatedData.permissions.length > 0) {
-      await updateRolePermissions(role.id, validatedData.permissions);
-      const updatedRole = await getRoleById(role.id);
-      return res.status(201).json({
-        success: true,
-        message: 'Role created successfully',
-        data: {
-          role: updatedRole,
-        },
-      });
-    }
+  const role = await createRole(
+    validatedData.name,
+    validatedData.description,
+    validatedData.entity_type,
+    validatedData.entity_id,
+    createdBy
+  );
 
-    res.status(201).json({
+  // If permissions are provided, update them
+  if (validatedData.permissions && validatedData.permissions.length > 0) {
+    await updateRolePermissions(role.id, validatedData.permissions);
+    const updatedRole = await getRoleById(role.id);
+    return res.status(201).json({
       success: true,
       message: 'Role created successfully',
       data: {
-        role,
+        role: updatedRole,
       },
     });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: 'Validation error',
-          details: error.errors,
-        },
-      });
-    }
-    if (
-      error.message === 'Role with this name already exists for this entity' ||
-      error.message === 'One or more modules not found'
-    ) {
-      return res.status(409).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
-    next(error);
   }
-};
+
+  res.status(201).json({
+    success: true,
+    message: 'Role created successfully',
+    data: {
+      role,
+    },
+  });
+});
 
 /**
  * Update a role
  */
-export const update = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user?.userId;
-    const userRole = await getCurrentUserRole(userId);
-    const role = await getRoleById(id);
-    if (userRole !== 'super_admin' && userRole !== 'app_manager' && role.created_by !== userId) {
-      return res.status(403).json({ success: false, error: { message: 'Forbidden: insufficient permissions' } });
-    }
-
-    const validatedData = updateRoleSchema.parse(req.body);
-    const updated = await updateRole(id, validatedData);
-    res.status(200).json({ success: true, message: 'Role updated successfully', data: { role: updated } });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ success: false, error: { message: 'Validation error', details: error.errors } });
-    }
-    if (error.message === 'Role not found') {
-      return res.status(404).json({ success: false, error: { message: error.message } });
-    }
-    if (error.message === 'Role with this name already exists for this entity') {
-      return res.status(409).json({ success: false, error: { message: error.message } });
-    }
-    next(error);
+export const update = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const role = await getRoleById(id);
+  
+  const canUpdate = await rolePolicy.can(req.user, 'update', role);
+  if (!canUpdate) {
+    throw new Error('Forbidden: You do not have permission to update this role.');
   }
-};
+
+  const validatedData = updateRoleSchema.parse(req.body);
+  const updated = await updateRole(id, validatedData);
+  res.status(200).json({ success: true, message: 'Role updated successfully', data: { role: updated } });
+});
 
 /**
  * Update role permissions
  */
-export const updatePermissions = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user?.userId;
-    const userRole = await getCurrentUserRole(userId);
-    const role = await getRoleById(id);
-    if (userRole !== 'super_admin' && userRole !== 'app_manager' && role.created_by !== userId) {
-      return res.status(403).json({ success: false, error: { message: 'Forbidden: insufficient permissions' } });
-    }
-
-    const validatedData = updateRolePermissionsSchema.parse(req.body);
-    const updated = await updateRolePermissions(id, validatedData.permissions);
-    res.status(200).json({ success: true, message: 'Role permissions updated successfully', data: { role: updated } });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ success: false, error: { message: 'Validation error', details: error.errors } });
-    }
-    if (error.message === 'Role not found' || error.message === 'One or more modules not found') {
-      return res.status(404).json({ success: false, error: { message: error.message } });
-    }
-    next(error);
+export const updatePermissions = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const role = await getRoleById(id);
+  
+  const canUpdate = await rolePolicy.can(req.user, 'updatePermissions', role);
+  if (!canUpdate) {
+    throw new Error('Forbidden: You do not have permission to update role permissions.');
   }
-};
+
+  const validatedData = updateRolePermissionsSchema.parse(req.body);
+  const updated = await updateRolePermissions(id, validatedData.permissions);
+  res.status(200).json({ success: true, message: 'Role permissions updated successfully', data: { role: updated } });
+});
 
 /**
  * Delete a role
  */
-export const remove = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user?.userId;
-    const userRole = await getCurrentUserRole(userId);
-    const role = await getRoleById(id);
-    if (userRole !== 'super_admin' && userRole !== 'app_manager' && role.created_by !== userId) {
-      return res.status(403).json({ success: false, error: { message: 'Forbidden: insufficient permissions' } });
-    }
-    await deleteRole(id);
-    res.status(200).json({ success: true, message: 'Role deleted successfully' });
-  } catch (error) {
-    if (error.message === 'Role not found') {
-      return res.status(404).json({ success: false, error: { message: error.message } });
-    }
-    next(error);
+export const remove = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const role = await getRoleById(id);
+  
+  const canDelete = await rolePolicy.can(req.user, 'delete', role);
+  if (!canDelete) {
+    throw new Error('Forbidden: You do not have permission to delete this role.');
   }
-};
+  
+  await deleteRole(id);
+  res.status(200).json({ success: true, message: 'Role deleted successfully' });
+});

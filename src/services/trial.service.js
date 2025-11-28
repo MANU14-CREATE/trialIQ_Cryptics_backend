@@ -1,4 +1,11 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, AppEntityType } from '@prisma/client';
+import {
+  ROLE_ORGANIZATION_ADMIN,
+  ROLE_SITE_MANAGER,
+  ROLE_SPONSOR_ADMIN,
+  SYSTEM_ROLES,
+} from '../constants/roles.js';
+import { getCurrentUserRole }from './user.service.js';
 
 const prisma = new PrismaClient();
 
@@ -49,8 +56,86 @@ export const createTrial = async (trialData, user) => {
  * Get all trials
  * @returns {Promise<object[]>}
  */
-export const getAllTrials = async () => {
+export const getAllTrials = async (user) => {
+  const userRole = await getCurrentUserRole(user.userId);
+
+  if (SYSTEM_ROLES.includes(userRole.name)) {
+    return await prisma.trial.findMany({
+      orderBy: { created_at: 'desc' },
+      include: TRIAL_INCLUDE,
+    });
+  }
+
+  let whereClause = {};
+
+  if (userRole.name === ROLE_SITE_MANAGER) {
+    const userSite = await prisma.site.findUnique({ where: { user_id: user.id } });
+    whereClause = {
+      sites: {
+        some: {
+          id: userSite.id,
+        },
+      },
+    };
+  } else if (userRole.name === ROLE_ORGANIZATION_ADMIN) {
+    const userOrg = await prisma.organization.findUnique({
+      where: { user_id: user.id },
+      include: { sites: { select: { id: true } } },
+    });
+    const siteIds = userOrg?.sites.map(s => s.id) || [];
+    whereClause = {
+      sites: {
+        some: {
+          id: {
+            in: siteIds,
+          },
+        },
+      },
+    };
+  } else if (userRole.name === ROLE_SPONSOR_ADMIN) {
+    const userSponsor = await prisma.sponsor.findUnique({ where: { user_id: user.id } });
+    whereClause = {
+      sponsors: {
+        some: {
+          sponsor_id: userSponsor.id,
+        },
+      },
+    };
+  } else if (userRole.entity_type === AppEntityType.organization && userRole.entity_id) {
+    const org = await prisma.organization.findUnique({
+      where: { id: userRole.entity_id },
+      include: { sites: { select: { id: true } } },
+    });
+    const siteIds = org?.sites.map(s => s.id) || [];
+    whereClause = {
+      sites: {
+        some: {
+          id: {
+            in: siteIds,
+          },
+        },
+      },
+    };
+  } else if (userRole.entity_type === AppEntityType.site && userRole.entity_id) {
+    whereClause = {
+      sites: {
+        some: {
+          id: userRole.entity_id,
+        },
+      },
+    };
+  } else if (userRole.entity_type === AppEntityType.sponsor && userRole.entity_id) {
+    whereClause = {
+      sponsors: {
+        some: {
+          sponsor_id: userRole.entity_id,
+        },
+      },
+    };
+  }
+
   return await prisma.trial.findMany({
+    where: whereClause,
     orderBy: { created_at: 'desc' },
     include: TRIAL_INCLUDE,
   });

@@ -150,8 +150,8 @@ export const updateOrganization = async (organizationId, data) => {
     // Update user details if provided
     await updateUserFromSite(tx, organization.user_id, data);
 
-    // Update organization (remove name, email and phone from data as they're handled above)
-    const { name, email, phone, ...organizationData } = data;
+    // Update organization (remove name, email, phone and password from data as they're handled above)
+    const { name, email, phone, password, ...organizationData } = data;
 
     const updatedOrganization = await tx.organization.update({
       where: { id: organizationId },

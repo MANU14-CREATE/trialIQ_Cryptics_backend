@@ -6,6 +6,8 @@ import {
   updatePatient,
   deletePatient,
 } from '../services/patient.service.js';
+import { catchAsync } from '../middleware/errorHandler.js';
+import PatientPolicy from '../policies/patient.policy.js';
 
 // Validation schemas
 const createPatientSchema = z.object({
@@ -30,150 +32,92 @@ const updatePatientSchema = z.object({
   status: z.enum(['Active', 'Inactive', 'Completed']).optional(),
 });
 
-/**
- * Create a new patient
- */
-export const create = async (req, res, next) => {
-  try {
-    const { user } = req;
-    const validatedData = createPatientSchema.parse(req.body);
-
-    const patient = await createPatient(validatedData, user);
-
-    res.status(201).json({
-      success: true,
-      message: 'Patient created successfully',
-      data: {
-        patient,
-      },
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: 'Validation error',
-          details: error.errors,
-        },
-      });
-    }
-    if (error.message.includes('already exists')) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
-    next(error);
-  }
-};
 
 /**
  * Get all patients
  */
-export const getAll = async (req, res, next) => {
-  try {
-    const patients = await getAllPatients(req.user);
+export const getAll = catchAsync(async (req, res, next) => {
+  const patients = await getAllPatients(req.user);
 
-    res.json({
-      success: true,
-      data: {
-        patients,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+  res.json({
+    success: true,
+    data: { patients }
+  });
+});
 
 /**
  * Get patient by ID
  */
-export const getById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const patient = await getPatientById(id, req.user);
+export const getById = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const patient = await getPatientById(id);
 
-    res.json({
-      success: true,
-      data: {
-        patient,
-      },
-    });
-  } catch (error) {
-    if (error.message === 'Patient not found') {
-      return res.status(404).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
-    next(error);
+  if (!(await PatientPolicy.can(req.user, 'show', patient))) {
+    throw new Error('Forbidden: insufficient permissions');
   }
-};
+
+  res.json({
+    success: true,
+    data: { patient }
+  });
+});
+
+/**
+ * Create a new patient
+ */
+export const create = catchAsync(async (req, res, next) => {
+  const { user } = req;
+  const validatedData = createPatientSchema.parse(req.body);
+
+  if (!(await PatientPolicy.can(user, 'create', validatedData))) {
+    throw new Error('Forbidden: insufficient permissions');
+  }
+
+  const patient = await createPatient(validatedData, user);
+
+  res.status(201).json({
+    success: true,
+    message: 'Patient created successfully',
+    data: { patient }
+  });
+});
 
 /**
  * Update patient
  */
-export const update = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const validatedData = updatePatientSchema.parse(req.body);
+export const update = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const validatedData = updatePatientSchema.parse(req.body);
 
-    const patient = await updatePatient(id, validatedData, req.user);
-
-    res.json({
-      success: true,
-      message: 'Patient updated successfully',
-      data: {
-        patient,
-      },
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: 'Validation error',
-          details: error.errors,
-        },
-      });
-    }
-    if (error.message === 'Patient not found') {
-      return res.status(404).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
-    next(error);
+  const patientToUpdate = await getPatientById(id);
+  if (!(await PatientPolicy.can(req.user, 'update', patientToUpdate))) {
+    throw new Error('Forbidden: insufficient permissions');
   }
-};
+
+  const patient = await updatePatient(id, validatedData);
+
+  res.json({
+    success: true,
+    message: 'Patient updated successfully',
+    data: { patient }
+  });
+});
 
 /**
  * Delete patient
  */
-export const remove = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    await deletePatient(id, req.user);
+export const remove = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
 
-    res.json({
-      success: true,
-      message: 'Patient deleted successfully',
-    });
-  } catch (error) {
-    if (error.message === 'Patient not found') {
-      return res.status(404).json({
-        success: false,
-        error: {
-          message: error.message,
-        },
-      });
-    }
-    next(error);
+  const patientToDelete = await getPatientById(id);
+  if (!(await PatientPolicy.can(req.user, 'delete', patientToDelete))) {
+    throw new Error('Forbidden: insufficient permissions');
   }
-};
+
+  await deletePatient(id);
+
+  res.json({
+    success: true,
+    message: 'Patient deleted successfully',
+  });
+});

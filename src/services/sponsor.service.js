@@ -143,8 +143,8 @@ export const updateSponsor = async (id, data) => {
     // Update user details if provided
     await updateUserFromSite(tx, sponsor.user_id, data);
 
-    // Update sponsor (remove name, email and phone from data as they're handled above)
-    const { name, email, phone, ...sponsorData } = data;
+    // Update sponsor (remove name, email, phone and password from data as they're handled above)
+    const { name, email, phone, password, ...sponsorData } = data;
 
     const updatedSponsor = await tx.sponsor.update({
       where: { id },

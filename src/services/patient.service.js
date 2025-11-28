@@ -5,8 +5,6 @@ const prisma = new PrismaClient();
 
 const isSystemRole = (roleName) => SYSTEM_ROLES.includes(roleName);
 
-const PATIENT_ACCESS_ERROR = 'Patient not found or you do not have permission to access this patient';
-
 const _getAllowedSites = async (user, tx = prisma) => {
   const userWithRole = await tx.user.findUnique({
     where: { id: user.userId },
@@ -91,54 +89,12 @@ const _getAllowedSites = async (user, tx = prisma) => {
 };
 
 /**
- * Internal helper to authorize user access to a patient.
- * It fetches the patient and checks if the user has rights to access it.
- * @returns {Promise<{patient: object, allowedSites: string[], userRole: object}>}
- */
-const _authorizePatientAccess = async (patientId, user, tx = prisma) => {
-  const patient = await tx.patient.findUnique({
-    where: { id: patientId },
-  });
-
-  if (!patient) {
-    throw new Error(PATIENT_ACCESS_ERROR);
-  }
-
-  const { allowedSites, userRole } = await _getAllowedSites(user, tx);
-
-  if (!userRole) {
-    throw new Error('User not found or role not assigned');
-  }
-
-  // System roles, creators, and users with access to the patient's site are allowed.
-  if (!isSystemRole(userRole.name) && patient.created_by !== user.userId && !allowedSites.includes(patient.site_id)) {
-    throw new Error(PATIENT_ACCESS_ERROR);
-  }
-
-  return { patient, allowedSites, userRole };
-};
-/**
  * Create a new patient
  */
 export const createPatient = async (patientData, user) => {
   return prisma.$transaction(async (tx) => {
-    const { patient_id, name, first_name, last_name, dob, gender, enrollment_date, status } = patientData;
-    let { site_id } = patientData;
+    const { patient_id, first_name, last_name, dob, gender, site_id, enrollment_date, status } = patientData;
     const creatorId = user.userId;
-
-    // Site ID validation
-    if (site_id) {
-      const { allowedSites, userRole } = await _getAllowedSites(user, tx);
-      if (!userRole) {
-        throw new Error('User not found or role not assigned');
-      }
-      
-      if (!isSystemRole(userRole.name)) {
-        if (!allowedSites.includes(site_id)) {
-          throw new Error('You are not authorized to assign a patient to this site.');
-        }
-      }
-    }
 
     // Check if patient with the same patient_id already exists
     const existingPatient = await tx.patient.findUnique({
@@ -152,7 +108,6 @@ export const createPatient = async (patientData, user) => {
     const patient = await tx.patient.create({
       data: {
         patient_id,
-        name,
         first_name,
         last_name,
         dob,
@@ -202,26 +157,29 @@ export const getAllPatients = async (user) => {
 /**
  * Get patient by ID
  */
-export const getPatientById = async (patientId, user) => {
-  const { patient } = await _authorizePatientAccess(patientId, user);
-  return patient;
+export const getPatientById = async (patientId) => {
+    const patient = await prisma.patient.findUnique({
+        where: { id: patientId },
+    });
+
+    if (!patient) {
+        throw new Error('Patient not found');
+    }
+
+    return patient;
 };
 
 /**
  * Update patient
  */
-export const updatePatient = async (patientId, updateData, user) => {
+export const updatePatient = async (patientId, updateData) => {
   return prisma.$transaction(async (tx) => {
-    // Authorize and get patient, allowed sites, and user role in one go
-    const { patient, allowedSites, userRole } = await _authorizePatientAccess(patientId, user, tx);
+    const patient = await tx.patient.findUnique({
+        where: { id: patientId },
+    });
 
-    // Site ID validation
-    if (updateData.site_id && updateData.site_id !== patient.site_id) {
-      if (!isSystemRole(userRole.name)) {
-        if (!allowedSites.includes(updateData.site_id)) {
-          throw new Error('You are not authorized to assign a patient to this site.');
-        }
-      }
+    if (!patient) {
+        throw new Error('Patient not found');
     }
 
     // Check for patient_id uniqueness if it's being changed
@@ -250,13 +208,16 @@ export const updatePatient = async (patientId, updateData, user) => {
 /**
  * Delete patient
  */
-export const deletePatient = async (patientId, user) => {
-  return prisma.$transaction(async (tx) => {
-    // Authorize access before deleting
-    await _authorizePatientAccess(patientId, user, tx);
+export const deletePatient = async (patientId) => {
+    const patient = await prisma.patient.findUnique({
+        where: { id: patientId },
+    });
 
-    await tx.patient.delete({
+    if (!patient) {
+        throw new Error('Patient not found');
+    }
+
+    await prisma.patient.delete({
       where: { id: patientId },
     });
-  });
 };

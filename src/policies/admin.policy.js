@@ -2,12 +2,8 @@ import { SYSTEM_ROLES } from '../constants/roles.js';
 import { getCurrentUserRole } from '../services/user.service.js';
 
 export const authorizeAdminOnly = async (user) => {
-    const currentUserId = user?.userId;
-    if (!currentUserId) {
-        throw new Error('Unauthorized');
-    }
-
-    const currentUserRole = await getCurrentUserRole(currentUserId);
+    const currentUserRole = await getCurrentUserRole(user.userId);
+    
     if (!currentUserRole) {
         throw new Error('Forbidden: You do not have a role assigned.');
     }

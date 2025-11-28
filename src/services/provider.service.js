@@ -1,7 +1,7 @@
 import { PrismaClient, AppEntityType } from '@prisma/client';
 import argon2 from 'argon2';
-import { ROLE_ORGANIZATION_ADMIN, ROLE_SITE_MANAGER, ROLE_PROVIDER } from '../constants/roles.js';
-import { updateUserFromSite, validateUserUniqueness } from './user.service.js';
+import { ROLE_ORGANIZATION_ADMIN, ROLE_SITE_MANAGER, ROLE_PROVIDER, SYSTEM_ROLES } from '../constants/roles.js';
+import { getCurrentUserRole, updateUserFromSite, validateUserUniqueness } from './user.service.js';
 
 const prisma = new PrismaClient();
 
@@ -37,46 +37,59 @@ const PROVIDER_INCLUDE = {
 /**
  * Get all providers
  * @param {string} siteId - Optional site ID filter
- * @param {string} currentUserId - Current logged-in user ID
- * @param {string} currentUserRole - Current user's role name
+ * @param {string[]} accessibleSiteIds - Array of site IDs the user is allowed to see providers for. If null, no site-based restrictions are applied (for super admins).
  */
-export const getAllProviders = async (siteId = null, currentUserId = null, currentUserRole = null) => {
+export const getAllProviders = async (siteId = null, user) => {
+  let accessibleSiteIds = null; // null means no restrictions (for super_admin/app_manager)
+  const userRole = await getCurrentUserRole(user.userId);
+
+  if (!SYSTEM_ROLES.includes(userRole.name)) {
+    if (userRole.name === ROLE_ORGANIZATION_ADMIN) {
+      const org = await prisma.organization.findUnique({
+        where: { user_id: user.id },
+        include: { sites: { select: { id: true } } },
+      });
+      accessibleSiteIds = org?.sites.map((s) => s.id) || [];
+    } else if (userRole.name === ROLE_SITE_MANAGER) {
+      const site = await prisma.site.findUnique({ where: { user_id: user.id } });
+      accessibleSiteIds = site ? [site.id] : [];
+    } else if (userRole.entity_type === AppEntityType.organization && userRole.entity_id) {
+      const org = await prisma.organization.findUnique({
+        where: { id: userRole.entity_id },
+        include: { sites: { select: { id: true } } },
+      });
+      accessibleSiteIds = org?.sites.map((s) => s.id) || [];
+    } else if (userRole.entity_type === AppEntityType.site && userRole.entity_id) {
+      accessibleSiteIds = [userRole.entity_id];
+    } else {
+      // For other roles like provider, they can't list providers unless they are associated with a site
+      // and that logic is handled by accessibleSiteIds being an empty array if no sites are found.
+      accessibleSiteIds = [];
+    }
+  }
+
+  // If a specific siteId is requested, and the user is not a super_admin/app_manager,
+  // ensure it's in their list of accessible sites.
+  if (siteId && accessibleSiteIds !== null && !accessibleSiteIds.includes(siteId)) {
+    throw new Error('Forbidden: insufficient permissions');
+  }
+
   const where = {};
-  
-  // If user is organization_admin, only show providers from sites under their organization
-  if (currentUserRole === ROLE_ORGANIZATION_ADMIN && currentUserId) {
-    const userOrganization = await prisma.organization.findUnique({
-      where: { user_id: currentUserId },
-      include: {
-        sites: {
-          select: { id: true },
-        },
-      },
-    });
-    if (userOrganization && userOrganization.sites.length > 0) {
-      const siteIds = userOrganization.sites.map(site => site.id);
-      where.site_id = { in: siteIds };
-    } else {
-      // If organization has no sites, return empty
-      return [];
-    }
-  }
-  // If user is site_manager, only show providers from their site
-  else if (currentUserRole === ROLE_SITE_MANAGER && currentUserId) {
-    const userSite = await prisma.site.findUnique({
-      where: { user_id: currentUserId },
-    });
-    if (userSite) {
-      where.site_id = userSite.id;
-    } else {
-      // If site user doesn't have a site, return empty
-      return [];
-    }
-  }
-  // If user is provider, they can only see their own provider record (handled in getById)
-  else if (siteId) {
-    // If super_admin or app_manager, allow filtering by site_id
+
+  if (siteId) {
     where.site_id = siteId;
+  }
+
+  if (accessibleSiteIds !== null) {
+    // If a filter is already on site_id, we should respect that, but only if it's within the accessible sites.
+    if (where.site_id && !accessibleSiteIds.includes(where.site_id)) {
+      return []; // The requested site_id is not accessible.
+    }
+
+    // If no specific site_id is requested, filter by all accessible sites.
+    if (!where.site_id) {
+      where.site_id = { in: accessibleSiteIds };
+    }
   }
 
   return await prisma.provider.findMany({
@@ -200,8 +213,8 @@ export const updateProvider = async (id, data) => {
     // Update user details if provided
     await updateUserFromSite(tx, provider.user_id, data);
 
-    // Update provider (remove email and phone from data as they're handled above)
-    const { name, email, phone, ...providerData } = data;
+    // Update provider (remove email, phone and password from data as they're handled above)
+    const { name, email, phone, password, ...providerData } = data;
     const updatedProvider = await tx.provider.update({
       where: { id },
       data: {

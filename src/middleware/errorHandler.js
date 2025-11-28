@@ -1,3 +1,7 @@
+export const catchAsync = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch((err) => next(err));
+};
+
 /**
  * Global error handler middleware
  */
@@ -26,6 +30,20 @@ export const errorHandler = (err, req, res, next) => {
     message = 'Duplicate entry';
   }
 
+  // Handle errors based on message content
+  const lowerCaseMessage = message.toLowerCase();
+  if (lowerCaseMessage.includes('not found')) {
+    statusCode = 404;
+  } else if (
+    lowerCaseMessage.includes('forbidden') ||
+    lowerCaseMessage.includes('permission') ||
+    lowerCaseMessage.includes('access')
+  ) {
+    statusCode = 403;
+  } else if (lowerCaseMessage.includes('already exists')) {
+    statusCode = 409;
+  }
+
   // Send error response
   res.status(statusCode).json({
     success: false,
@@ -35,4 +53,3 @@ export const errorHandler = (err, req, res, next) => {
     },
   });
 };
-
