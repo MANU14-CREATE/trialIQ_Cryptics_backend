@@ -104,7 +104,7 @@ export const getSiteByUserId = async (userId) => {
 /**
  * Create a new site
  */
-export const createSite = async (data, user) => {
+export const createSite = async (data, currentUser) => {
   return prisma.$transaction(async (tx) => {
     const {
       name,
@@ -119,7 +119,7 @@ export const createSite = async (data, user) => {
       is_active,
     } = data;
     let { organization_id } = data;
-    const createdBy = user.userId;
+    const createdBy = currentUser.userId;
     const userRole = await getCurrentUserRole(createdBy, tx);
 
     if (!userRole) {

@@ -35,9 +35,20 @@ export const getMe = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      user,
-    },
+    data: { user }
+  });
+});
+
+/**
+ * Get all users (filtered by role creator)
+ */
+export const getAll = catchAsync(async (req, res, next) => {
+  const currentUserId = req.user.userId;
+  const users = await getAllUsers(currentUserId);
+
+  res.json({
+    success: true,
+    data: { users }
   });
 });
 
@@ -53,24 +64,7 @@ export const create = catchAsync(async (req, res, next) => {
   res.status(201).json({
     success: true,
     message: 'User created successfully',
-    data: {
-      user,
-    },
-  });
-});
-
-/**
- * Get all users (filtered by role creator)
- */
-export const getAll = catchAsync(async (req, res, next) => {
-  const currentUserId = req.user.userId;
-  const users = await getAllUsers(currentUserId);
-
-  res.json({
-    success: true,
-    data: {
-      users,
-    },
+    data: { user }
   });
 });
 
@@ -84,9 +78,7 @@ export const getById = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      user,
-    },
+    data: { user }
   });
 });
 
@@ -103,9 +95,7 @@ export const update = catchAsync(async (req, res, next) => {
   res.json({
     success: true,
     message: 'User updated successfully',
-    data: {
-      user,
-    },
+    data: { user }
   });
 });
 

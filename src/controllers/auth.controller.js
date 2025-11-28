@@ -1,16 +1,8 @@
 import { z } from 'zod';
-import { registerUser, loginUser, getUserById } from '../services/auth.service.js';
+import { loginUser, getUserById } from '../services/auth.service.js';
 import { generateAccessToken } from '../utils/jwt.js';
 import { verifyRefreshToken } from '../utils/jwt.js';
 import { catchAsync } from '../middleware/errorHandler.js';
-
-// Validation schemas
-const registerSchema = z.object({
-  name: z.string().min(1, 'Name is required').optional().nullable(),
-  email: z.string().email('Invalid email format').optional().nullable(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  phone: z.string().optional().nullable(),
-});
 
 const loginSchema = z.object({
   identifier: z.string().min(1, 'Identifier must not be empty').optional(),
@@ -23,44 +15,6 @@ const loginSchema = z.object({
 }, {
   message: 'Either identifier, email, or phone must be provided',
   path: ['identifier'],
-});
-
-/**
- * Register a new user
- */
-export const register = catchAsync(async (req, res, next) => {
-  // Validate input
-  const validatedData = registerSchema.parse(req.body);
-
-  // At least email or phone must be provided
-  if (!validatedData.email && !validatedData.phone) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        message: 'Either email or phone must be provided',
-      },
-    });
-  }
-
-  // Get created_by from authenticated user if available
-  const createdBy = req.user?.userId || null;
-
-  // Register user
-  const user = await registerUser(
-    validatedData.name,
-    validatedData.email || null,
-    validatedData.password,
-    validatedData.phone || null,
-    createdBy
-  );
-
-  res.status(201).json({
-    success: true,
-    message: 'User registered successfully',
-    data: {
-      user,
-    },
-  });
 });
 
 /**
@@ -129,9 +83,7 @@ export const refresh = catchAsync(async (req, res, next) => {
   res.json({
     success: true,
     message: 'Token refreshed successfully',
-    data: {
-      accessToken,
-    },
+    data: { accessToken },
   });
 });
 

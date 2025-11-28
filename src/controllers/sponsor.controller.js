@@ -36,9 +36,7 @@ export const getAll = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      sponsors,
-    },
+    data: { sponsors }
   });
 });
 
@@ -51,9 +49,7 @@ export const getById = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      sponsor,
-    },
+    data: { sponsor }
   });
 });
 
@@ -63,24 +59,12 @@ export const getById = catchAsync(async (req, res, next) => {
 export const create = catchAsync(async (req, res, next) => {
   await authorizeAdminOnly(req.user);
   const validatedData = createSponsorSchema.parse(req.body);
-  const createdBy = req.user?.userId || null;
-
-  const sponsor = await createSponsor(
-    validatedData.name,
-    validatedData.email,
-    validatedData.password,
-    validatedData.phone || null,
-    validatedData.address || null,
-    validatedData.is_active,
-    createdBy
-  );
+  const sponsor = await createSponsor(validatedData, req.user);
 
   res.status(201).json({
     success: true,
     message: 'Sponsor created successfully',
-    data: {
-      sponsor,
-    },
+    data: { sponsor }
   });
 });
 
@@ -97,9 +81,7 @@ export const update = catchAsync(async (req, res, next) => {
   res.json({
     success: true,
     message: 'Sponsor updated successfully',
-    data: {
-      sponsor,
-    },
+    data: { sponsor }
   });
 });
 

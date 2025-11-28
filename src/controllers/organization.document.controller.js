@@ -30,7 +30,10 @@ const updateDocument = catchAsync(async (req, res, next) => {
 const deleteDocument = catchAsync(async (req, res, next) => {
   const { id } = req.params;
   await documentService.deleteDocument(id, 'organization');
-  res.status(204).send();
+  res.status(204).json({
+    success: true,
+    message: 'Organization document deleted successfully',
+  });
 });
 
 export default {

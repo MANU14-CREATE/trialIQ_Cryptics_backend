@@ -36,52 +36,6 @@ const USER_INCLUDE = {
 };
 
 /**
- * Register a new user
- */
-export const registerUser = async (name, email, password, phone = null, createdBy = null) => {
-  return prisma.$transaction(async (tx) => {
-    // Check if user already exists (by email if provided)
-    if (email) {
-      const existingUser = await tx.user.findUnique({
-        where: { email },
-      });
-
-      if (existingUser) {
-        throw new Error('User with this email already exists');
-      }
-    }
-
-    // Check if user exists by phone if provided
-    if (phone) {
-      const existingUserByPhone = await tx.user.findFirst({
-        where: { phone },
-      });
-
-      if (existingUserByPhone) {
-        throw new Error('User with this phone already exists');
-      }
-    }
-
-    // Hash password with Argon2
-    const hashedPassword = await argon2.hash(password);
-
-    // Create user
-    const user = await tx.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        phone,
-        created_by: createdBy,
-      },
-      select: USER_SELECT,
-    });
-
-    return user;
-  });
-};
-
-/**
  * Login user by email or phone and generate tokens
  */
 export const loginUser = async (identifier, password) => {

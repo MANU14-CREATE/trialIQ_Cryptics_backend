@@ -94,15 +94,11 @@ const deleteDocument = async (id, entityType) => {
   return prisma.$transaction(async (tx) => {
     const model = tx[`${entityType}Document`];
 
-    const document = await model.findUnique({
-      where: { id },
-    });
+    const document = await model.findUnique({ where: { id } });
 
     if (document) {
       // First, delete the database record.
-      await model.delete({
-        where: { id },
-      });
+      await model.delete({ where: { id } });
 
       // Then, delete the file from the filesystem.
       if (document.document_url) {

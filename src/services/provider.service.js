@@ -128,10 +128,10 @@ export const getProviderByUserId = async (userId) => {
 /**
  * Create a new provider
  */
-export const createProvider = async (data, user) => {
+export const createProvider = async (data, currentUser) => {
   return prisma.$transaction(async (tx) => {
-    const createdBy = user.userId;
-    const { name, email, password, phone, site_id, speciality, is_active } = data;
+    const createdBy = currentUser.userId;
+    const { name, email, password, phone, site_id = null, speciality = null, is_active = true } = data;
 
     // Check if user with email/phone already exists
     await validateUserUniqueness(tx, { email, phone });

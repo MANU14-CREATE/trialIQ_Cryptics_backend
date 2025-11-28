@@ -10,7 +10,7 @@ const prisma = new PrismaClient();
 
 class ProviderPolicy {
   async can(user, action, provider = null) {
-    const userRole = getCurrentUserRole(user.userId);
+    const userRole = await getCurrentUserRole(user.userId);
     
     // System admins can do anything.
     if (SYSTEM_ROLES.includes(userRole.name)) {

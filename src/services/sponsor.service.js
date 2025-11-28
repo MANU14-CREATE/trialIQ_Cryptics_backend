@@ -74,15 +74,10 @@ export const getSponsorByUserId = async (userId) => {
 /**
  * Create a new sponsor
  */
-export const createSponsor = async (
-  name,
-  email,
-  password,
-  phone,
-  address,
-  is_active,
-  createdBy = null
-) => {
+export const createSponsor = async (data, currentUser) => {
+  const { name, email, password, phone, address, is_active = true } = data;
+  const createdBy = currentUser.userId;
+
   return prisma.$transaction(async (tx) => {
     // Check if user with email/phone already exists
     await validateUserUniqueness(tx, { email, phone });

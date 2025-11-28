@@ -44,9 +44,7 @@ export const getAll = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      organizations,
-    },
+    data: { organizations }
   });
 });
 
@@ -59,9 +57,7 @@ export const getById = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: {
-      organization,
-    },
+    data: { organization }
   });
 });
 
@@ -78,9 +74,7 @@ export const create = catchAsync(async (req, res, next) => {
   res.status(201).json({
     success: true,
     message: 'Organization created successfully',
-    data: {
-      organization,
-    },
+    data: { organization }
   });
 });
 
@@ -97,9 +91,7 @@ export const update = catchAsync(async (req, res, next) => {
   res.status(201).json({
     success: true,
     message: 'Organization updated successfully',
-    data: {
-      organization,
-    },
+    data: { organization }
   });
 });
 

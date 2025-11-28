@@ -67,7 +67,10 @@ export const getRoleById = async (id, includePermissions = true) => {
 /**
  * Create a new role
  */
-export const createRole = async (name, description = null, entityType = 'none', entityId = null, createdBy = null) => {
+export const createRole = async (data, user) => {
+  const { name, description, entity_type = 'none', entity_id = null } = data;
+  const createdBy = user.userId;
+  
   return prisma.$transaction(async (tx) => {
     // Check if role with same name, entity_type, and entity_id already exists
     const existingRole = await tx.role.findFirst({

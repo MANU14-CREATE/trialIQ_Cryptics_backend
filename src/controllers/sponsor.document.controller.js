@@ -30,7 +30,11 @@ const updateDocument = catchAsync(async (req, res, next) => {
 const deleteDocument = catchAsync(async (req, res, next) => {
   const { id } = req.params;
   await documentService.deleteDocument(id, 'sponsor');
-  res.status(204).send();
+  
+  res.status(204).json({
+    success: true,
+    message: 'Sponsor document deleted successfully',
+  });
 });
 
 export default {

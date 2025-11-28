@@ -79,20 +79,13 @@ export const getById = catchAsync(async (req, res, next) => {
  */
 export const create = catchAsync(async (req, res, next) => {
   const validatedData = createRoleSchema.parse(req.body);
-  const createdBy = req.user?.userId || null;
 
   const canCreate = await rolePolicy.can(req.user, 'create');
   if (!canCreate) {
     throw new Error('Forbidden: You do not have permission to create roles.');
   }
 
-  const role = await createRole(
-    validatedData.name,
-    validatedData.description,
-    validatedData.entity_type,
-    validatedData.entity_id,
-    createdBy
-  );
+  const role = await createRole(validatedData, req.user);
 
   // If permissions are provided, update them
   if (validatedData.permissions && validatedData.permissions.length > 0) {
@@ -101,18 +94,14 @@ export const create = catchAsync(async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: 'Role created successfully',
-      data: {
-        role: updatedRole,
-      },
+      data: { role: updatedRole }
     });
   }
 
   res.status(201).json({
     success: true,
     message: 'Role created successfully',
-    data: {
-      role,
-    },
+    data: { role }
   });
 });
 
